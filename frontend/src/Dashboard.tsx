@@ -212,7 +212,10 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
 <button
   type="button"
   onClick={() => {
-    window.open('http://localhost:5174', '_blank')
+    window.open(
+      'https://mapendo-programmes.onrender.com',
+      '_blank'
+    )
   }}
   className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
 >
