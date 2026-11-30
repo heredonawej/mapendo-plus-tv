@@ -48,6 +48,22 @@ totalFinance: number
 totalActivites: number
 }
 
+export type RapportDepartement = {
+  id: number
+  departement: string
+  rapport_source_id: number
+  titre: string
+  periode: string
+  date_rapport: string
+  contenu: string
+  statut: 'EN_ATTENTE' | 'APPROUVE' | 'REJETE'
+  motif_rejet: string | null
+  soumis_le: string
+  decision_le: string | null
+  directeur_id: number | null
+  created_at: string
+}
+
 export const SESSION_EXPIREE_EVENT = 'mapendo:session-expiree'
 
 async function lireReponse(response: Response): Promise<any> {
@@ -179,4 +195,45 @@ statistiques: Statistiques
 }>('/utilisateurs/statistiques', token)
 
 return data.statistiques
+}
+
+// Récupérer les rapports des départements
+export async function obtenirRapportsDepartements(
+  token: string,
+): Promise<RapportDepartement[]> {
+  const data = await requeteAPI<{
+    rapports: RapportDepartement[]
+  }>('/rapports', token)
+
+  return data.rapports
+}
+
+// Approuver un rapport
+export async function approuverRapport(
+  token: string,
+  id: number,
+): Promise<RapportDepartement> {
+  const data = await requeteAPI<{
+    rapport: RapportDepartement
+  }>(`/rapports/${id}/approuver`, token, {
+    method: 'PATCH',
+  })
+
+  return data.rapport
+}
+
+// Rejeter un rapport
+export async function rejeterRapport(
+  token: string,
+  id: number,
+  motif_rejet: string,
+): Promise<RapportDepartement> {
+  const data = await requeteAPI<{
+    rapport: RapportDepartement
+  }>(`/rapports/${id}/rejeter`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ motif_rejet }),
+  })
+
+  return data.rapport
 }

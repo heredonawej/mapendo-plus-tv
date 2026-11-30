@@ -23,6 +23,7 @@ RefreshCw,
 import Utilisateurs from './pages/Utilisateurs'
 import Historique from './pages/Historique'
 import Graphiques from './Graphiques'
+import RapportsDepartements from './pages/Rapports'
 import {
 obtenirStatistiques,
 type Statistiques,
@@ -39,8 +40,7 @@ role: string
 onLogout: () => void
 }
 
-type PageActive = 'accueil' | 'utilisateurs' | 'historique'
-
+type PageActive = 'accueil' | 'utilisateurs' | 'historique' | 'rapports'
 const services = [
 {
 name: 'Direction des programmes',
@@ -203,21 +203,22 @@ return (
 
         <button
           type="button"
-          onClick={() => setPageActive('accueil')}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
+onClick={() => setPageActive('accueil')}          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
         >
           <Users size={19} />
           Services
         </button>
 
-        <button
-          type="button"
-          onClick={() => setPageActive('accueil')}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
-        >
-          <Tv size={19} />
-          Programmes
-        </button>
+<button
+  type="button"
+  onClick={() => {
+    window.open('http://localhost:5174', '_blank')
+  }}
+  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
+>
+  <Tv size={19} />
+  Programmes
+</button>
 
         <button
           type="button"
@@ -239,7 +240,7 @@ return (
 
         <button
           type="button"
-          onClick={() => setPageActive('accueil')}
+          onClick={() => setPageActive('rapports')}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white"
         >
           <FileText size={19} />
@@ -329,10 +330,12 @@ return (
     </header>
 
     {pageActive === 'utilisateurs' ? (
-      <Utilisateurs token={token} />
-    ) : pageActive === 'historique' ? (
-      <Historique token={token} />
-    ) : (
+  <Utilisateurs token={token} />
+) : pageActive === 'historique' ? (
+  <Historique token={token} />
+) : pageActive === 'rapports' ? (
+  <RapportsDepartements token={token} />
+) : (
       <div className="mx-auto max-w-[1600px] space-y-8 p-4 md:p-8">
         <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 p-6 text-white md:p-8">
           <div className="absolute -right-12 -top-24 h-72 w-72 rounded-full border border-white/10" />
