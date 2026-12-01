@@ -70,6 +70,7 @@ color: 'bg-emerald-100 text-emerald-700',
 
 function Dashboard({ token, utilisateur, onLogout }: DashboardProps) {
 const [pageActive, setPageActive] = useState<PageActive>('accueil')
+const [menuOuvert, setMenuOuvert] = useState(false)
 const [statistiques, setStatistiques] = useState<Statistiques | null>(null)
 const [chargement, setChargement] = useState(true)
 const [erreur, setErreur] = useState('')
@@ -144,7 +145,30 @@ description: 'Opérations dans le journal',
 
 return (
 <div className="min-h-screen bg-slate-50 text-slate-800 md:flex">
-<aside className="hidden min-h-screen w-64 shrink-0 flex-col bg-slate-950 text-white md:flex">
+{menuOuvert && (
+  <button
+    type="button"
+    aria-label="Fermer le menu"
+    onClick={() => setMenuOuvert(false)}
+    className="fixed inset-0 z-40 bg-black/50 md:hidden"
+  />
+)}
+
+<aside
+  className={`fixed inset-y-0 left-0 z-50 flex min-h-screen w-72 max-w-[85vw] shrink-0 flex-col bg-slate-950 text-white transition-transform duration-300 md:static md:z-auto md:min-h-screen md:w-64 md:translate-x-0 ${
+    menuOuvert ? 'translate-x-0' : '-translate-x-full'
+  }`}
+>
+  <div className="flex justify-end p-3 md:hidden">
+  <button
+    type="button"
+    onClick={() => setMenuOuvert(false)}
+    className="rounded-lg px-3 py-2 text-white hover:bg-white/10"
+    aria-label="Fermer"
+  >
+    ✕
+  </button>
+</div>
 <div className="flex h-24 items-center gap-3 border-b border-white/10 px-6">
 <img src="/images/logo-mapendo.png" alt="Logo MAPENDO+ TV" className="h-14 w-14 rounded-xl bg-white object-contain p-1" />
 
@@ -272,11 +296,12 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
   </aside>
 
   <main className="min-w-0 flex-1">
-    <header className="sticky top-0 z-10 flex h-20 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-8">
+    <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-3 sm:px-5 md:px-8">
       <div className="flex items-center gap-3">
         <button
           type="button"
           aria-label="Menu"
+          onClick={() => setMenuOuvert(!menuOuvert)}
           className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
         >
           <Menu size={22} />
@@ -284,14 +309,13 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
 
         <div>
           <p className="text-xs text-slate-500">Administration</p>
-          <h2 className="text-lg font-bold text-slate-900">
+          <h2 className="text-base font-bold text-slate-900 sm:text-lg">
             {titrePage}
           </h2>
         </div>
       </div>
-
-      <div className="flex items-center gap-3 md:gap-5">
-        <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 lg:flex">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3 md:gap-5">
+          <div className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 lg:flex">
           <Search size={17} className="text-slate-400" />
           <input
             type="search"
@@ -304,14 +328,14 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
         <button
           type="button"
           aria-label="Notifications"
-          className="relative rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50"
+          className="relative shrink-0 rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 sm:p-2.5"
         >
           <Bell size={19} />
           <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-sky-500 ring-2 ring-white" />
         </button>
 
         <div className="flex items-center gap-2 border-l border-slate-200 pl-3 md:pl-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-sm font-bold text-white">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-xs font-bold text-white sm:h-10 sm:w-10 sm:text-sm">
             DG
           </div>
 
@@ -340,40 +364,43 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
   <RapportsDepartements token={token} />
 ) : (
       <div className="mx-auto max-w-[1600px] space-y-8 p-4 md:p-8">
-        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 p-6 text-white md:p-8">
-          <div className="absolute -right-12 -top-24 h-72 w-72 rounded-full border border-white/10" />
-          <div className="absolute -right-2 -top-12 h-52 w-52 rounded-full border border-white/10" />
+        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-5 text-white shadow-lg sm:p-6 md:p-8">
+  <div className="absolute -right-12 -top-24 h-72 w-72 rounded-full border border-white/10" />
+  <div className="absolute -right-2 -top-12 h-52 w-52 rounded-full border border-white/10" />
 
-          <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-sky-200">
-                <Activity size={14} />
-                Espace de supervision
-              </span>
+  <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+    <div className="min-w-0">
+      <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-sky-200">
+        <Activity size={14} />
+        Espace de supervision
+      </span>
 
-              <h3 className="mt-5 text-2xl font-bold md:text-3xl">
-                Bienvenue dans votre espace
-              </h3>
+      <h3 className="mt-5 text-2xl font-bold leading-tight sm:text-3xl">
+        Bienvenue dans votre espace
+      </h3>
 
-              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">
-                Supervisez les activités de MAPENDO+ TV et suivez les
-                performances de chaque service depuis un seul endroit.
-              </p>
-            </div>
+      <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">
+        Supervisez les activités de MAPENDO+ TV et suivez les
+        performances de chaque service depuis un seul endroit.
+      </p>
+    </div>
 
-            <div className="flex shrink-0 items-center gap-3 rounded-xl border border-white/10 bg-white/10 p-4">
-              <CalendarDays size={22} className="text-sky-300" />
-              <div>
-                <p className="text-xs text-slate-300">
-                  Espace administratif
-                </p>
-                <p className="mt-1 text-sm font-semibold">
-                  Direction générale
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+    <div className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/10 p-4 sm:w-fit">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/10">
+        <CalendarDays size={22} className="text-sky-300" />
+      </div>
+
+      <div>
+        <p className="text-xs text-slate-300">
+          Espace administratif
+        </p>
+        <p className="mt-1 text-sm font-semibold">
+          Direction générale
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
 
         <section>
           <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -403,17 +430,16 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             {cartes.map((carte) => {
               const Icon = carte.icone
 
               return (
                 <article
                   key={carte.titre}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-                >
+                  className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:shadow-md sm:p-5">
                   <div className="flex items-center justify-between">
-                    <div className={`rounded-xl p-3 ${carte.couleur}`}>
+                    <div className={`rounded-xl p-2 sm:p-3 ${carte.couleur}`}>
                       <Icon size={22} />
                     </div>
                     <span className="text-xs font-medium text-emerald-600">
@@ -421,11 +447,11 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
                     </span>
                   </div>
 
-                  <p className="mt-5 text-sm text-slate-500">
+                  <p className="mt-4 text-xs text-slate-500 sm:mt-5 sm:text-sm">
                     {carte.titre}
                   </p>
 
-                  <p className="mt-1 text-3xl font-extrabold text-slate-900">
+                  <p className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
                     {chargement
                       ? '...'
                       : erreur
@@ -452,7 +478,7 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 sm:gap-4">
             {[
               {
                 titre: 'Programmes',
@@ -478,14 +504,14 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
               return (
                 <article
                   key={service.titre}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md sm:p-5"
                 >
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-slate-500">
                         Direction {service.titre.toLowerCase()}
                       </p>
-                      <p className="mt-2 text-3xl font-extrabold text-slate-900">
+                      <p className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
                         {chargement ? '...' : service.valeur ?? 0}
                       </p>
                       <p className="mt-1 text-xs text-slate-400">
@@ -493,7 +519,7 @@ onClick={() => setPageActive('accueil')}          className="flex w-full items-c
                       </p>
                     </div>
 
-                    <div className={`rounded-xl p-3 ${service.couleur}`}>
+                    <div className={`rounded-xl p-2 sm:p-3 ${service.couleur}`}>
                       <Icon size={24} />
                     </div>
                   </div>
