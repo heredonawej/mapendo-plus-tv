@@ -645,7 +645,7 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
 
           <div className="mt-7 aspect-video overflow-hidden bg-black">
             <iframe
-              src="https://www.youtube.com/embed/a47ckKZjxI"
+              src="https://www.youtube.com/embed/live_stream?channel=UCCCPCZNChQdGa9EkATeye4g"
               title="MAPENDO+ TV en direct"
               className="h-full w-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
