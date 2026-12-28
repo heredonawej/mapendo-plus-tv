@@ -15,9 +15,10 @@ const PORT = process.env.PORT || 5002
 
 app.use(cors({
   origin: [
-  'http://localhost:5173',
-  'http://localhost:5174',
-],
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'https://mapendo-public-site.onrender.com',
+  ],
 }))
 
 app.use(express.json())
