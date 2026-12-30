@@ -1014,7 +1014,13 @@ const resultatsRecherche = recherche.trim()
 
         <div className="mx-auto flex max-w-[1500px] flex-col items-center justify-between gap-4 pt-6 text-center sm:flex-row sm:text-left">
           <p className="text-xs text-gray-500">
-            © {new Date().getFullYear()} MAPENDO+ TV — Tous droits réservés.
+            <a
+  href="/admin"
+  className="cursor-pointer transition hover:text-red-500"
+  title="Connexion administrateur"
+>
+  © {new Date().getFullYear()} MAPENDO+ TV — Tous droits réservés.
+</a>
           </p>
           <a href="#accueil" className="text-xs font-bold text-gray-400 transition hover:text-red-500">
             RETOUR EN HAUT ↑
