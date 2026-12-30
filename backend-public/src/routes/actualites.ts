@@ -14,6 +14,7 @@ router.get('/', async (_req, res) => {
         resume,
         contenu,
         image_url,
+        video_url,
         categorie,
         a_la_une,
         date_publication

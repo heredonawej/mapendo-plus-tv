@@ -25,6 +25,7 @@ interface Actualite {
   a_la_une: boolean
   date_publication: string | null
   image_url: string | null
+  video_url: string | null
 }
 
 function ActualitesAdmin() {
@@ -32,6 +33,7 @@ function ActualitesAdmin() {
   const [categorie, setCategorie] = useState('Actualité')
   const [resume, setResume] = useState('')
   const [contenu, setContenu] = useState('')
+  const [videoUrl, setVideoUrl] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [imageExistante, setImageExistante] = useState<string | null>(null)
   const [aLaUne, setALaUne] = useState(false)
@@ -184,6 +186,7 @@ const supprimerActualite = async (article: Actualite) => {
       setCategorie(donnees.categorie)
       setResume(donnees.resume || '')
       setContenu(donnees.contenu)
+      setVideoUrl(donnees.video_url || '')
       setImage(null)
       setImageExistante(donnees.image_url || null)
       setALaUne(donnees.a_la_une)
@@ -212,6 +215,7 @@ const supprimerActualite = async (article: Actualite) => {
     setCategorie('Actualité')
     setResume('')
     setContenu('')
+    setVideoUrl('')
     setImage(null)
     setImageExistante(null)
     setALaUne(false)
@@ -252,6 +256,7 @@ const supprimerActualite = async (article: Actualite) => {
       donnees.append('categorie', categorie)
       donnees.append('resume', resume)
       donnees.append('contenu', contenu)
+      donnees.append('video_url', videoUrl.trim())
       donnees.append('statut', statut)
       donnees.append('a_la_une', String(aLaUne))
 
@@ -622,6 +627,24 @@ const supprimerActualite = async (article: Actualite) => {
                 className="w-full rounded-xl border p-3 outline-none focus:border-red-500"
               />
             </div>
+
+            <div>
+  <label className="mb-2 block font-semibold text-gray-700">
+    Lien vidéo (YouTube ou Facebook)
+  </label>
+
+  <input
+    type="url"
+    value={videoUrl}
+    onChange={(e) => setVideoUrl(e.target.value)}
+    placeholder="https://www.youtube.com/watch?v=... ou https://www.facebook.com/..."
+    className="w-full rounded-xl border p-3 outline-none focus:border-red-500"
+  />
+
+  <p className="mt-2 text-sm text-gray-500">
+    Collez ici le lien de votre vidéo. Ce champ est facultatif.
+  </p>
+</div>
 
             <div>
               <label className="mb-2 block font-semibold text-gray-700">

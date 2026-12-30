@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import pool from '../db.js'
-import upload from '../middleware/upload.js'
+import uploadAudio from '../middleware/upload-audio.js'
 
 const router = Router()
 
@@ -61,7 +61,9 @@ async function verifierAdmin(req: any, res: any, next: any) {
 router.get('/', verifierAdmin, async (_req, res) => {
   try {
     const resultat = await pool.query(
-      'SELECT * FROM podcasts ORDER BY created_at DESC'
+      `SELECT * FROM podcasts
+       WHERE type = 'AUDIO'
+       ORDER BY created_at DESC`
     )
 
     res.json({
@@ -78,58 +80,51 @@ router.get('/', verifierAdmin, async (_req, res) => {
   }
 })
 
-// CRÉER UN PODCAST
+// AJOUTER UN PODCAST AUDIO
 router.post(
   '/',
   verifierAdmin,
-  upload.single('image'),
+  uploadAudio.single('audio'),
   async (req, res) => {
     try {
       const {
         titre,
         slug,
         description,
-        type,
-        media_url,
         categorie,
         statut,
       } = req.body
 
-      if (!titre || !slug || !type || !media_url) {
+      if (!titre || !slug || !req.file) {
         return res.status(400).json({
           success: false,
-          message: 'Veuillez remplir les champs obligatoires.',
+          message: 'Le titre, le slug et le fichier MP3 sont obligatoires.',
         })
       }
 
-      if (!['AUDIO', 'VIDEO'].includes(type)) {
-        return res.status(400).json({
+      const mediaUrl = (req.file as any).path
+
+      if (!mediaUrl) {
+        return res.status(500).json({
           success: false,
-          message: 'Type de podcast invalide.',
+          message: 'Impossible de récupérer le fichier audio.',
         })
       }
 
-      const imageUrl = req.file
-        ? (req.file as any).path
-        : null
-
-      const publication = statut === 'PUBLIE'
-        ? new Date()
-        : null
+      const publication =
+        statut === 'PUBLIE' ? new Date() : null
 
       const resultat = await pool.query(
         `INSERT INTO podcasts
         (titre, slug, description, type, media_url,
          image_url, categorie, statut, date_publication)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        VALUES ($1,$2,$3,'AUDIO',$4,NULL,$5,$6,$7)
         RETURNING *`,
         [
           titre,
           slug,
           description || null,
-          type,
-          media_url,
-          imageUrl,
+          mediaUrl,
           categorie || null,
           statut === 'PUBLIE' ? 'PUBLIE' : 'BROUILLON',
           publication,
@@ -138,7 +133,7 @@ router.post(
 
       res.status(201).json({
         success: true,
-        message: 'Podcast enregistré avec succès.',
+        message: 'Fichier audio enregistré avec succès.',
         podcast: resultat.rows[0],
       })
     } catch (error: any) {
@@ -159,11 +154,11 @@ router.post(
   }
 )
 
-// MODIFIER UN PODCAST
+// MODIFIER UN PODCAST AUDIO
 router.put(
   '/:id',
   verifierAdmin,
-  upload.single('image'),
+  uploadAudio.single('audio'),
   async (req, res) => {
     try {
       const id = Number(req.params.id)
@@ -172,8 +167,6 @@ router.put(
         titre,
         slug,
         description,
-        type,
-        media_url,
         categorie,
       } = req.body
 
@@ -184,55 +177,46 @@ router.put(
         })
       }
 
-      if (!titre || !slug || !type || !media_url) {
+      if (!titre || !slug) {
         return res.status(400).json({
           success: false,
-          message: 'Veuillez remplir les champs obligatoires.',
-        })
-      }
-
-      if (!['AUDIO', 'VIDEO'].includes(type)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Type de podcast invalide.',
+          message: 'Le titre et le slug sont obligatoires.',
         })
       }
 
       const ancien = await pool.query(
-        'SELECT image_url FROM podcasts WHERE id = $1',
+        `SELECT media_url, image_url
+         FROM podcasts
+         WHERE id = $1 AND type = 'AUDIO'`,
         [id]
       )
 
       if (ancien.rows.length === 0) {
         return res.status(404).json({
           success: false,
-          message: 'Podcast introuvable.',
+          message: 'Podcast audio introuvable.',
         })
       }
 
-      const imageUrl = req.file
+      const mediaUrl = req.file
         ? (req.file as any).path
-        : ancien.rows[0].image_url
+        : ancien.rows[0].media_url
 
       const resultat = await pool.query(
         `UPDATE podcasts
          SET titre = $1,
              slug = $2,
              description = $3,
-             type = $4,
-             media_url = $5,
-             image_url = $6,
-             categorie = $7,
+             media_url = $4,
+             categorie = $5,
              updated_at = CURRENT_TIMESTAMP
-         WHERE id = $8
+         WHERE id = $6
          RETURNING *`,
         [
           titre,
           slug,
           description || null,
-          type,
-          media_url,
-          imageUrl,
+          mediaUrl,
           categorie || null,
           id,
         ]
@@ -240,7 +224,7 @@ router.put(
 
       res.json({
         success: true,
-        message: 'Podcast modifié avec succès.',
+        message: 'Podcast audio modifié avec succès.',
         podcast: resultat.rows[0],
       })
     } catch (error: any) {
@@ -261,7 +245,7 @@ router.put(
   }
 )
 
-// SUPPRIMER UN PODCAST
+// SUPPRIMER UN PODCAST AUDIO
 router.delete('/:id', verifierAdmin, async (req, res) => {
   try {
     const id = Number(req.params.id)
@@ -274,20 +258,22 @@ router.delete('/:id', verifierAdmin, async (req, res) => {
     }
 
     const resultat = await pool.query(
-      'DELETE FROM podcasts WHERE id = $1 RETURNING id',
+      `DELETE FROM podcasts
+       WHERE id = $1 AND type = 'AUDIO'
+       RETURNING id`,
       [id]
     )
 
     if (resultat.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Podcast introuvable.',
+        message: 'Podcast audio introuvable.',
       })
     }
 
     res.json({
       success: true,
-      message: 'Podcast supprimé avec succès.',
+      message: 'Podcast audio supprimé avec succès.',
     })
   } catch (error) {
     console.error(error)

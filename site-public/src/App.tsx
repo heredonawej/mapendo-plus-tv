@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import logo from './assets/mapendo-logo.png'
 import {
   obtenirActualites,
@@ -12,16 +12,47 @@ import {
   obtenirEmissions,
   type Emission,
 } from './services/emissionsService'
+import {
+  obtenirEvenements,
+  type Evenement,
+} from './services/evenementsService'
+
+const CATEGORIES_PODCASTS = [
+  'Journaux',
+  'Interviews',
+  'Débats',
+  'Reportages',
+  'Culture',
+  'Sport',
+  'Éducation',
+  'Magazines',
+]
 
 function App() {
   const [actualites, setActualites] = useState<Actualite[]>([])
 const [chargement, setChargement] = useState(true)
 
 const [podcasts, setPodcasts] = useState<Podcast[]>([])
+const [recherchePodcast, setRecherchePodcast] = useState('')
+const [categoriePodcast, setCategoriePodcast] = useState('Toutes')
+const [afficherTousPodcasts, setAfficherTousPodcasts] = useState(false)
 const [chargementPodcasts, setChargementPodcasts] = useState(true)
 
 const [emissions, setEmissions] = useState<Emission[]>([])
 const [chargementEmissions, setChargementEmissions] = useState(true)
+const [evenements, setEvenements] = useState<Evenement[]>([])
+const [chargementEvenements, setChargementEvenements] = useState(true)
+const [recherche, setRecherche] = useState('')
+const [menuMobileOuvert, setMenuMobileOuvert] = useState(false)
+const [categorieEmission, setCategorieEmission] = useState('Toutes')
+const [afficherToutesEmissions, setAfficherToutesEmissions] = useState(false)
+const [radioOuverte, setRadioOuverte] = useState(false)
+
+const resultatsRecherche = recherche.trim()
+  ? actualites.filter((article) =>
+      article.titre.toLowerCase().includes(recherche.trim().toLowerCase())
+    ).slice(0, 6)
+  : []
 
   useEffect(() => {
   const chargerActualites = async () => {
@@ -57,10 +88,42 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
     }
   }
 
+  const chargerEvenements = async () => {
+  try {
+    const donnees = await obtenirEvenements()
+    setEvenements(donnees)
+  } catch (error) {
+    console.error('Erreur de chargement des événements :', error)
+  } finally {
+    setChargementEvenements(false)
+  }
+}
+
   chargerActualites()
   chargerPodcasts()
   chargerEmissions()
+  chargerEvenements()
 }, [])
+
+  const podcastsFiltres = useMemo(() => {
+  return podcasts.filter((podcast) => {
+    const correspondRecherche = podcast.titre
+      .toLowerCase()
+      .includes(recherchePodcast.toLowerCase())
+
+    const correspondCategorie =
+      categoriePodcast === 'Toutes' ||
+      podcast.categorie === categoriePodcast
+
+    return podcast.type === 'AUDIO' && correspondRecherche && correspondCategorie
+  })
+}, [podcasts, recherchePodcast, categoriePodcast])
+
+  const categoriesEmissions = useMemo(() => Array.from(new Set(emissions.map((emission) => emission.categorie?.trim()).filter((categorie): categorie is string => Boolean(categorie)))), [emissions])
+  const podcastsVisibles = afficherTousPodcasts || categoriePodcast !== 'Toutes' ? podcastsFiltres : podcastsFiltres.slice(0, 6)
+
+  const emissionsFiltrees = useMemo(() => emissions.filter((emission) => categorieEmission === 'Toutes' || emission.categorie === categorieEmission), [emissions, categorieEmission])
+  const emissionsVisibles = afficherToutesEmissions || categorieEmission !== 'Toutes' ? emissionsFiltrees : emissionsFiltrees.slice(0, 6)
 
   const actualitePrincipale =
     actualites.find((article) => article.a_la_une) || actualites[0]
@@ -81,84 +144,80 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
   return (
     <div className="min-h-screen bg-[#171717] text-white">
 
-      {/* BARRE SUPÉRIEURE */}
-      <div className="border-b border-white/10 bg-black px-6 py-2">
-        <div className="mx-auto flex max-w-[1500px] justify-between text-xs text-gray-400">
-          <span>MAPENDO+ TV | L'information en continu</span>
-          <span className="hidden sm:block">Actualités · Culture · Médias</span>
-        </div>
-      </div>
-
-      {/* EN-TÊTE PRINCIPAL */}
+      {/* EN-TÊTE PRINCIPAL : IDENTITÉ, ACTIONS ET NAVIGATION SUR DEUX NIVEAUX */}
       <header className="border-b border-white/10 bg-[#202020]">
-        <div className="mx-auto flex max-w-[1500px] flex-col items-center justify-between gap-5 px-6 py-5 lg:flex-row">
-
-          {/* LOGO */}
-          <a href="#accueil" className="flex items-center gap-3">
-            <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg bg-black p-1">
-              <img
-                src={logo}
-                alt="MAPENDO+ TV"
-                className="h-full w-full object-contain"
-              />
-            </div>
-
-            <div>
-              <h1 className="text-2xl font-black tracking-tight">
-                MAPENDO<span className="text-red-500">+</span>
-              </h1>
-              <p className="text-[10px] font-bold tracking-[3px] text-gray-400">
-                TELEVISION
-              </p>
-            </div>
-          </a>
-
-          {/* MENU */}
-          <nav className="flex flex-wrap justify-center gap-6 text-sm font-semibold text-gray-300">
-            <a href="#actualites" className="hover:text-red-500">Dernières nouvelles</a>
-            <a href="#actualites" className="hover:text-red-500">RDC</a>
-            <a href="#actualites" className="hover:text-red-500">Afrique</a>
-            <a href="#actualites" className="hover:text-red-500">Monde</a>
-            <a href="#emissions" className="hover:text-red-500">Émissions</a>
-            <a href="#podcasts" className="hover:text-red-500">Podcasts</a>
-            <a href="#apropos" className="hover:text-red-500">À propos</a>
-            <a href="#contact" className="hover:text-red-500">Contact</a>
-          </nav>
-
-          {/* ACTIONS */}
-          <div className="flex items-center gap-4">
-            <button
-              className="text-xl text-gray-300"
-              aria-label="Rechercher"
-            >
-              ⌕
-            </button>
-
-            <a
-              href="#direct"
-              className="flex items-center gap-2 bg-red-700 px-5 py-3 text-xs font-black hover:bg-red-800"
-            >
-              <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
-              EN DIRECT
+        <div className="mx-auto max-w-[1500px] px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <a href="#accueil" className="flex shrink-0 items-center gap-3">
+              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg bg-black p-1 sm:h-16 sm:w-16">
+                <img src={logo} alt="MAPENDO+ TV" className="h-full w-full object-contain" />
+              </div>
+              <div>
+                <h1 className="text-xl font-black tracking-tight sm:text-2xl">MAPENDO<span className="text-red-500">+</span></h1>
+                <p className="text-[9px] font-bold tracking-[3px] text-gray-400">TELEVISION</p>
+              </div>
             </a>
+
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              <div className="relative hidden min-w-0 sm:block sm:w-56">
+                <label htmlFor="recherche-actualites" className="sr-only">Rechercher une actualité</label>
+                <input
+                  id="recherche-actualites"
+                  type="search"
+                  value={recherche}
+                  onChange={(event) => setRecherche(event.target.value)}
+                  placeholder="Rechercher une actualité..."
+                  className="w-full border border-white/15 bg-[#171717] px-3 py-2.5 pr-9 text-xs text-white outline-none placeholder:text-gray-500 focus:border-red-600"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">⌕</span>
+                {recherche.trim() && (
+                  <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto border border-white/10 bg-[#242424] shadow-xl">
+                    {resultatsRecherche.length ? resultatsRecherche.map((article) => (
+                      <a key={article.id} href={`/actualites/${article.slug}`} className="block border-b border-white/10 px-3 py-3 text-xs hover:bg-white/5">
+                        {article.titre}
+                      </a>
+                    )) : <p className="px-3 py-3 text-xs text-gray-400">Aucune actualité trouvée.</p>}
+                  </div>
+                )}
+              </div>
+              <a href="#direct" className="flex shrink-0 items-center gap-2 bg-red-700 px-3 py-3 text-[10px] font-black hover:bg-red-800 sm:px-5 sm:text-xs">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> EN DIRECT
+              </a>
+              <button type="button" onClick={() => setMenuMobileOuvert(!menuMobileOuvert)} aria-expanded={menuMobileOuvert} aria-label="Ouvrir le menu" className="rounded border border-white/20 px-3 py-2 text-xs font-bold sm:hidden">
+                {menuMobileOuvert ? 'FERMER' : 'MENU'}
+              </button>
+            </div>
           </div>
 
+          <nav aria-label="Navigation principale" className={`${menuMobileOuvert ? 'flex' : 'hidden'} mt-4 w-full flex-wrap items-center justify-center gap-x-7 gap-y-2 border-t border-white/10 pt-3 text-xs font-semibold text-gray-300 sm:flex sm:text-sm`}>
+            <a onClick={() => setMenuMobileOuvert(false)} href="#accueil" className="py-2 hover:text-red-500">Accueil</a>
+            <a onClick={() => setMenuMobileOuvert(false)} href="#actualites" className="py-2 hover:text-red-500">L'actualité à la une</a>
+            <details className="group relative">
+              <summary className="cursor-pointer list-none py-2 hover:text-red-500">Émissions <span className="text-red-500">⌄</span></summary>
+              <div className="absolute left-0 top-full z-50 mt-2 max-h-72 min-w-56 overflow-y-auto border border-white/10 bg-[#242424] p-2 shadow-2xl">
+                <a onClick={() => { setCategorieEmission('Toutes'); setAfficherToutesEmissions(false); setMenuMobileOuvert(false) }} href="#emissions" className="block px-3 py-2.5 hover:bg-white/5 hover:text-red-500">Toutes les émissions</a>
+                {categoriesEmissions.map((categorie) => <a key={categorie} onClick={() => { setCategorieEmission(categorie); setMenuMobileOuvert(false) }} href="#emissions" className="block px-3 py-2.5 hover:bg-white/5 hover:text-red-500">{categorie}</a>)}
+                {categoriesEmissions.length === 0 && <span className="block px-3 py-2 text-gray-500">Catégories à venir</span>}
+              </div>
+            </details>
+            <details className="group relative">
+              <summary className="cursor-pointer list-none py-2 hover:text-red-500">Podcasts <span className="text-red-500">⌄</span></summary>
+              <div className="absolute left-0 top-full z-50 mt-2 max-h-72 min-w-48 overflow-y-auto border border-white/10 bg-[#242424] p-2 shadow-2xl">
+                <a onClick={() => { setCategoriePodcast('Toutes'); setMenuMobileOuvert(false) }} href="#podcasts" className="block px-3 py-2.5 hover:bg-white/5 hover:text-red-500">Toutes les catégories</a>
+                {CATEGORIES_PODCASTS.map((categorie) => <a key={categorie} onClick={() => { setCategoriePodcast(categorie); setMenuMobileOuvert(false) }} href="#podcasts" className="block px-3 py-2.5 hover:bg-white/5 hover:text-red-500">{categorie}</a>)}
+              </div>
+            </details>
+            <a onClick={() => setMenuMobileOuvert(false)} href="#evenements" className="py-2 hover:text-red-500">Événements</a>
+            <a onClick={() => setMenuMobileOuvert(false)} href="#apropos" className="py-2 hover:text-red-500">À propos</a>
+            <a onClick={() => setMenuMobileOuvert(false)} href="#contact" className="py-2 hover:text-red-500">Contact</a>
+          </nav>
+
+          <div className="relative mt-3 sm:hidden">
+            <label htmlFor="recherche-actualites-mobile" className="sr-only">Rechercher une actualité</label>
+            <input id="recherche-actualites-mobile" type="search" value={recherche} onChange={(event) => setRecherche(event.target.value)} placeholder="Rechercher une actualité..." className="w-full border border-white/15 bg-[#171717] px-3 py-2.5 text-xs text-white outline-none placeholder:text-gray-500 focus:border-red-600" />
+          </div>
         </div>
       </header>
-
-      {/* NAVIGATION DES RUBRIQUES */}
-      <div className="border-b border-white/10 bg-[#242424]">
-        <nav className="mx-auto flex max-w-[1500px] flex-wrap gap-7 px-6 py-3 text-xs font-medium text-gray-300">
-          <a href="#actualites" className="hover:text-red-500">RDC</a>
-          <a href="#actualites" className="hover:text-red-500">Politique</a>
-          <a href="#actualites" className="hover:text-red-500">Économie</a>
-          <a href="#actualites" className="hover:text-red-500">Société</a>
-          <a href="#actualites" className="hover:text-red-500">International</a>
-          <a href="#actualites" className="hover:text-red-500">Culture</a>
-          <a href="#actualites" className="hover:text-red-500">Sport</a>
-          <a href="#videos" className="hover:text-red-500">Vidéos</a>
-        </nav>
-      </div>
 
       <main
         id="accueil"
@@ -176,85 +235,73 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
           </span>
         </div>
 
+        {/* LECTEURS EN DIRECT : TV ET RADIO */}
+        <section className="mb-10 grid gap-6 border-b border-white/10 pb-10 md:grid-cols-2">
+          <div id="direct" className="min-w-0">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-bold">MAPENDO+ TV EN DIRECT</h3>
+              <span className="bg-red-700 px-2 py-1 text-[10px] font-black">LIVE</span>
+            </div>
+            <div className="overflow-hidden border border-white/10 bg-black">
+              <div className="aspect-video w-full">
+                <iframe
+                  className="h-full w-full"
+                  src="https://www.youtube.com/embed/live_stream?channel=UCCCPCZNChQdGa9EkATeye4g"
+                  title="MAPENDO+ TV en direct"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              </div>
+              <div className="p-3">
+                <h3 className="font-bold">Regardez MAPENDO+ TV</h3>
+                <p className="mt-2 text-xs text-gray-400">Suivez nos programmes directement sur notre site.</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="radio" className="min-w-0 self-start">
+            <button
+              type="button"
+              onClick={() => setRadioOuverte((ouverte) => !ouverte)}
+              aria-expanded={radioOuverte}
+              aria-controls="contenu-radio"
+              className="flex w-full items-center justify-between border border-white/10 bg-[#252525] px-4 py-4 text-left transition hover:border-red-600"
+            >
+              <span className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-red-700 text-lg">♫</span>
+                <span className="font-bold">MAPENDO+ RADIO</span>
+                <span className="bg-red-700 px-2 py-1 text-[10px] font-black">LIVE</span>
+              </span>
+              <span className="text-xl text-red-500" aria-hidden="true">{radioOuverte ? '−' : '+'}</span>
+            </button>
+
+            {radioOuverte && (
+              <div id="contenu-radio" className="border-x border-b border-white/10 bg-[#252525] p-4 sm:p-5">
+                <h3 className="text-base font-black sm:text-lg">Écoutez MAPENDO+ RADIO</h3>
+                <p className="mt-1 text-xs text-gray-400 sm:text-sm">Votre espace radio, en direct sur MAPENDO+ TV.</p>
+                <div className="mt-4 rounded-md border border-white/10 bg-[#1b1b1b] p-2 sm:p-3">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">Lecteur radio en direct</p>
+                  <audio
+                    controls
+                    preload="none"
+                    aria-label="Écouter MAPENDO+ Radio en direct"
+                    className="block h-10 w-full min-w-0"
+                    src="https://rfimonde64k.ice.infomaniak.ch/rfimonde-64.mp3"
+                  >
+                    Votre navigateur ne prend pas en charge la lecture audio.
+                  </audio>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* GRILLE PRINCIPALE */}
         <section id="actualites" className="grid gap-7 lg:grid-cols-12">
 
-          {/* COLONNE GAUCHE : DIRECT */}
-          <aside className="lg:col-span-3">
-
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-bold">MAPENDO+ EN DIRECT</h3>
-              <span className="bg-red-700 px-2 py-1 text-[10px] font-black">
-                LIVE
-              </span>
-            </div>
-
-            <a href="#direct" className="group block">
-              <div className="relative overflow-hidden bg-black">
-                <img
-                  src="https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=700"
-                  alt="Studio de télévision"
-                  className="h-48 w-full object-cover opacity-80 transition group-hover:opacity-100"
-                />
-
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-700 text-2xl">
-                    ▶
-                  </span>
-                </div>
-              </div>
-
-              <h3 className="mt-3 font-bold">
-                Regardez MAPENDO+ TV 24h/24
-              </h3>
-
-              <p className="mt-2 text-xs text-gray-400">
-                Retrouvez nos programmes et émissions en direct.
-              </p>
-            </a>
-
-            {/* À NE PAS MANQUER */}
-            <div className="mt-8 border-t border-white/10 pt-5">
-              <h3 className="mb-4 font-bold">À NE PAS MANQUER</h3>
-
-              {chargement ? (
-                <p className="text-xs text-gray-400">
-                  Chargement des actualités...
-                </p>
-              ) : actualites.length === 0 ? (
-                <p className="text-xs text-gray-400">
-                  Aucune actualité publiée pour le moment.
-                </p>
-              ) : (
-                actualites.slice(0, 2).map((article) => (
-                  <div key={article.id} className="mb-5 flex gap-3">
-                    <img
-                      src={article.image_url || imageParDefaut}
-                      alt={article.titre}
-                      className="h-20 w-24 object-cover"
-                    />
-
-                    <div>
-                      <span className="text-[10px] font-bold text-red-500">
-                        {article.categorie}
-                      </span>
-
-                      <a
-  href={`/actualites/${article.slug}`}
-  className="mt-1 block text-xs font-bold leading-5 hover:text-red-400"
->
-  {article.titre}
-</a>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-          </aside>
-
           {/* COLONNE CENTRALE : GRANDE ACTUALITÉ */}
-          <section className="lg:col-span-6">
+          <section className="lg:col-span-9">
 
             <h2 className="mb-4 text-center text-2xl font-black leading-tight md:text-3xl">
               L'information au cœur de l'actualité
@@ -272,7 +319,10 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
                   <img
                     src={actualitePrincipale.image_url || imageParDefaut}
                     alt={actualitePrincipale.titre}
-                    className="h-[280px] w-full object-cover md:h-[390px]"
+                    className="aspect-[4/3] w-full object-cover object-center sm:aspect-[16/9]"
+                    loading="eager"
+                    fetchPriority="high"
+                    onError={(event) => { event.currentTarget.src = imageParDefaut }}
                   />
 
                   <span className="absolute bottom-4 left-4 bg-red-700 px-4 py-2 text-xs font-black">
@@ -366,7 +416,7 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
 
           <div className="mb-7 flex items-center justify-between">
             <h2 className="text-2xl font-black">
-              TOP <span className="text-red-500">STORIES</span>
+              <span className="text-red-500">ACTUALITES</span>
             </h2>
 
             <a
@@ -386,7 +436,9 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
                   <img
                     src={article.image_url || imageParDefaut}
                     alt={article.titre}
-                    className="h-48 w-full object-cover transition duration-500 group-hover:scale-105"
+                    className="aspect-[16/10] w-full object-cover object-center transition duration-500 group-hover:scale-105"
+                    loading="lazy"
+                    onError={(event) => { event.currentTarget.src = imageParDefaut }}
                   />
                 </div>
 
@@ -412,116 +464,121 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
 
         </section>
 
-        {/* PODCASTS */}
+{/* PODCASTS */}
 <section
   id="podcasts"
   className="mt-16 border-t border-white/10 pt-10"
 >
   <div className="flex items-center justify-between">
     <h2 className="text-2xl font-black">
-      NOS <span className="text-red-500">PODCASTS</span>
+      <span className="text-red-500">PODCASTS</span>
     </h2>
 
     <span className="text-xs text-gray-400">
-      AUDIO & VIDÉO
+      NOS CONTENUS AUDIO
     </span>
   </div>
 
+  <p className="mt-3 text-sm text-gray-400">
+    Écoutez nos journaux, interviews, débats et reportages.
+  </p>
+
+  {/* RECHERCHE ET CATÉGORIES */}
+  <div className="mt-7 grid gap-4 md:grid-cols-2">
+    <input
+      type="text"
+      value={recherchePodcast}
+      onChange={(e) => setRecherchePodcast(e.target.value)}
+      placeholder="Rechercher un podcast par titre..."
+      className="w-full border border-white/10 bg-[#252525] px-4 py-3 text-sm text-white outline-none focus:border-red-500"
+    />
+
+    <select
+      value={categoriePodcast}
+      onChange={(e) => setCategoriePodcast(e.target.value)}
+      className="w-full border border-white/10 bg-[#252525] px-4 py-3 text-sm text-white outline-none focus:border-red-500"
+    >
+      <option value="Toutes">Toutes les catégories</option>
+
+      {CATEGORIES_PODCASTS.map((categorie) => (
+        <option key={categorie} value={categorie}>
+          {categorie}
+        </option>
+      ))}
+    </select>
+  </div>
+
+  {/* LISTE DES PODCASTS */}
   {chargementPodcasts ? (
     <p className="mt-7 text-sm text-gray-400">
       Chargement des podcasts...
     </p>
-  ) : podcasts.length === 0 ? (
+  ) : podcastsFiltres.length === 0 ? (
     <div className="mt-7 bg-[#252525] p-8 text-center">
       <h3 className="font-bold">
-        Aucun podcast disponible
+        Aucun podcast trouvé
       </h3>
+
       <p className="mt-2 text-sm text-gray-400">
-        Nos prochains podcasts seront bientôt disponibles.
+        Essayez une autre recherche ou une autre catégorie.
       </p>
     </div>
   ) : (
     <div className="mt-7 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
-      {podcasts.map((podcast) => {
-        const estYoutube =
-          podcast.type === 'VIDEO' &&
-          /(?:youtube\.com\/(?:watch\?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]+)/.test(
-            podcast.media_url
-          )
-
-        const videoId = estYoutube
-          ? podcast.media_url.match(
-              /(?:youtube\.com\/(?:watch\?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]+)/
-            )?.[1]
-          : null
-
-        return (
-          <article
-            key={podcast.id}
-            className="overflow-hidden bg-[#252525]"
-          >
-            {podcast.type === 'AUDIO' ? (
-              <div className="flex h-44 items-center justify-center bg-[#303030]">
-                {podcast.image_url ? (
-                  <img
-                    src={podcast.image_url}
-                    alt={podcast.titre}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span className="text-6xl text-red-500">♫</span>
-                )}
-              </div>
-            ) : estYoutube && videoId ? (
-              <div className="aspect-video">
-                <iframe
-                  src={`https://www.youtube.com/embed/${videoId}`}
-                  title={podcast.titre}
-                  className="h-full w-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
+      {podcastsVisibles.map((podcast) => (
+        <article
+          key={podcast.id}
+          className="overflow-hidden bg-[#252525]"
+        >
+          <div className="flex h-44 items-center justify-center bg-[#303030]">
+            {podcast.image_url ? (
+              <img
+                src={podcast.image_url}
+                alt={podcast.titre}
+                className="h-full w-full object-cover"
+              />
             ) : (
-              <video
-                controls
-                poster={podcast.image_url || undefined}
-                className="aspect-video w-full bg-black object-cover"
-                src={podcast.media_url}
-              >
-                Votre navigateur ne prend pas en charge la vidéo.
-              </video>
+              <span className="text-6xl text-red-500">♫</span>
+            )}
+          </div>
+
+          <div className="p-5">
+            <span className="text-xs font-bold uppercase text-red-500">
+              {podcast.categorie || 'Podcast'}
+            </span>
+
+            <h3 className="mt-3 text-lg font-bold">
+              {podcast.titre}
+            </h3>
+
+            {podcast.description && (
+              <p className="mt-2 text-sm leading-6 text-gray-400">
+                {podcast.description}
+              </p>
             )}
 
-            <div className="p-5">
-              <span className="text-xs font-bold uppercase text-red-500">
-                {podcast.type} · {podcast.categorie || 'Podcast'}
-              </span>
-
-              <h3 className="mt-3 text-lg font-bold">
-                {podcast.titre}
-              </h3>
-
-              {podcast.description && (
-                <p className="mt-2 text-sm leading-6 text-gray-400">
-                  {podcast.description}
-                </p>
-              )}
-
-              {podcast.type === 'AUDIO' && (
-                <audio
-                  controls
-                  preload="none"
-                  className="mt-5 w-full"
-                  src={podcast.media_url}
-                >
-                  Votre navigateur ne prend pas en charge l'audio.
-                </audio>
-              )}
-            </div>
-          </article>
-        )
-      })}
+            <audio
+              controls
+              preload="none"
+              className="mt-3 h-9 w-full max-w-full sm:mt-5 sm:h-auto"
+              src={podcast.media_url}
+            >
+              Votre navigateur ne prend pas en charge l'audio.
+            </audio>
+          </div>
+        </article>
+      ))}
+    </div>
+  )}
+  {!chargementPodcasts && categoriePodcast === 'Toutes' && podcastsFiltres.length > 6 && (
+    <div className="mt-8 flex justify-center">
+      <button
+        type="button"
+        onClick={() => setAfficherTousPodcasts(!afficherTousPodcasts)}
+        className="border border-red-600 px-6 py-3 text-xs font-black uppercase tracking-wider text-white transition hover:bg-red-700"
+      >
+        {afficherTousPodcasts ? 'Afficher moins' : `Voir tous les podcasts (${podcastsFiltres.length})`}
+      </button>
     </div>
   )}
 </section>
@@ -533,7 +590,7 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
         >
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-black">
-              NOS <span className="text-red-500">ÉMISSIONS</span>
+              <span className="text-red-500">ÉMISSIONS</span>
             </h2>
             <span className="text-xs text-gray-400">PROGRAMMES MAPENDO+ TV</span>
           </div>
@@ -542,11 +599,19 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
             Découvrez les rendez-vous et programmes de MAPENDO+ TV.
           </p>
 
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <label htmlFor="filtre-emissions" className="text-xs font-bold uppercase tracking-wider text-gray-400">Parcourir par catégorie</label>
+            <select id="filtre-emissions" value={categorieEmission} onChange={(event) => { setCategorieEmission(event.target.value); setAfficherToutesEmissions(true) }} className="w-full border border-white/10 bg-[#252525] px-4 py-3 text-sm text-white outline-none focus:border-red-500 sm:max-w-xs">
+              <option value="Toutes">Toutes les catégories</option>
+              {categoriesEmissions.map((categorie) => <option key={categorie} value={categorie}>{categorie}</option>)}
+            </select>
+          </div>
+
           {chargementEmissions ? (
             <p className="mt-7 text-sm text-gray-400">
               Chargement des émissions...
             </p>
-          ) : emissions.length === 0 ? (
+          ) : emissionsFiltrees.length === 0 ? (
             <div className="mt-7 bg-[#252525] p-8 text-center">
               <h3 className="font-bold">Aucune émission disponible</h3>
               <p className="mt-2 text-sm text-gray-400">
@@ -555,7 +620,7 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
             </div>
           ) : (
             <div className="mt-7 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
-              {emissions.map((emission) => {
+              {emissionsVisibles.map((emission) => {
                 const estYoutube =
                   /(?:youtube\.com\/(?:watch\?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]+)/.test(
                     emission.video_url
@@ -605,55 +670,97 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
                           {emission.description}
                         </p>
                       )}
-                      {emission.image_url && (
-                        <img
-                          src={emission.image_url}
-                          alt={emission.titre}
-                          className="mt-4 max-h-40 w-full object-cover"
-                        />
-                      )}
                     </div>
                   </article>
                 )
               })}
             </div>
           )}
+          {!chargementEmissions && categorieEmission === 'Toutes' && emissionsFiltrees.length > 6 && (
+            <button type="button" onClick={() => setAfficherToutesEmissions(!afficherToutesEmissions)} className="mt-7 border border-red-600 px-5 py-3 text-xs font-black uppercase tracking-wider text-white transition hover:bg-red-700">
+              {afficherToutesEmissions ? 'Afficher moins' : `Voir toutes les émissions (${emissionsFiltrees.length})`}
+            </button>
+          )}
         </section>
 
-        {/* VIDÉOTHÈQUE */}
-        <section
-          id="videos"
-          className="mt-16 border-t border-white/10 pt-10"
+{/* ÉVÉNEMENTS */}
+<section
+  id="evenements"
+  className="mt-16 border-t border-white/10 pt-10"
+>
+  <div className="flex items-center justify-between">
+    <h2 className="text-2xl font-black">
+      <span className="text-red-500">ÉVÉNEMENTS</span>
+    </h2>
+    <span className="text-xs text-gray-400">
+      ACTUALITÉS ET RENDEZ-VOUS
+    </span>
+  </div>
+
+  <p className="mt-3 text-sm text-gray-400">
+    Retrouvez les événements et les rendez-vous organisés ou couverts par MAPENDO+ TV.
+  </p>
+
+  {chargementEvenements ? (
+    <p className="mt-7 text-sm text-gray-400">
+      Chargement des événements...
+    </p>
+  ) : evenements.length === 0 ? (
+    <div className="mt-7 bg-[#252525] p-8 text-center">
+      <h3 className="font-bold">
+        Aucun événement disponible
+      </h3>
+      <p className="mt-2 text-sm text-gray-400">
+        Nos prochains événements seront bientôt disponibles.
+      </p>
+    </div>
+  ) : (
+    <div className="mt-7 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
+      {evenements.map((evenement) => (
+        <article
+          key={evenement.id}
+          className="overflow-hidden bg-[#252525]"
         >
-          <h2 className="text-2xl font-black">
-            VIDÉO<span className="text-red-500">THÈQUE</span>
-          </h2>
-
-          <p className="mt-3 text-sm text-gray-400">
-            Retrouvez nos reportages, documentaires et meilleurs moments.
-          </p>
-        </section>
-
-        {/* LECTEUR DIRECT */}
-        <section
-          id="direct"
-          className="mt-16 border-t border-white/10 pt-10"
-        >
-          <h2 className="text-2xl font-black">
-            REGARDER <span className="text-red-500">EN DIRECT</span>
-          </h2>
-
-          <div className="mt-7 aspect-video overflow-hidden bg-black">
-            <iframe
-              src="https://www.youtube.com/embed/live_stream?channel=UCCCPCZNChQdGa9EkATeye4g"
-              title="MAPENDO+ TV en direct"
-              className="h-full w-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
+          {evenement.image_url ? (
+            <img
+              src={evenement.image_url}
+              alt={evenement.titre}
+              className="h-48 w-full object-cover"
             />
-          </div>
+          ) : (
+            <div className="flex h-48 items-center justify-center bg-[#303030]">
+              <span className="text-5xl text-red-500">📅</span>
+            </div>
+          )}
 
-        </section>
+          <div className="p-5">
+            <h3 className="text-lg font-bold">
+              {evenement.titre}
+            </h3>
+
+            <p className="mt-3 text-sm leading-6 text-gray-400">
+              {evenement.description}
+            </p>
+
+            {evenement.lieu && (
+              <p className="mt-4 text-xs text-gray-300">
+                📍 {evenement.lieu}
+              </p>
+            )}
+
+            <p className="mt-2 text-xs font-semibold text-red-500">
+              📅 {new Date(evenement.date_evenement).toLocaleDateString('fr-FR', {
+                day: '2-digit',
+                month: 'long',
+                year: 'numeric',
+              })}
+            </p>
+          </div>
+        </article>
+      ))}
+    </div>
+  )}
+</section>
 
         {/* CONTACT */}
         <section
@@ -665,7 +772,7 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
               Restons en contact
             </span>
             <h2 className="mt-3 text-3xl font-black md:text-4xl">
-              CONTACTEZ-<span className="text-red-500">NOUS</span>
+              CONTACT
             </h2>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-400">
               Une question, une proposition de partenariat ou une information
@@ -779,7 +886,7 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
                 Découvrez MAPENDO+ TV
               </span>
               <h2 className="mt-3 text-3xl font-black md:text-4xl">
-                À PROPOS DE <span className="text-red-500">NOUS</span>
+                À PROPOS
               </h2>
               <p className="mt-6 text-sm leading-7 text-gray-300">
                 MAPENDO+ TV est une chaîne de télévision basée à Kolwezi,
@@ -833,37 +940,86 @@ const [chargementEmissions, setChargementEmissions] = useState(true)
 
       </main>
 
-      {/* PIED DE PAGE */}
-      <footer className="mt-20 border-t border-white/10 bg-black px-6 py-12">
+      {/* PIED DE PAGE PROFESSIONNEL */}
+      <footer className="mt-20 border-t border-white/10 bg-[#101010] px-6 pb-6 pt-14">
+        <div className="mx-auto grid max-w-[1500px] gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-4">
 
-        <div className="mx-auto flex max-w-[1500px] flex-col items-center justify-between gap-8 md:flex-row">
-
-          <div className="flex items-center gap-4">
-
-            <img
-              src={logo}
-              alt="MAPENDO+ TV"
-              className="h-20 w-20 rounded-lg bg-black object-contain"
-            />
-
-            <div>
-              <h2 className="text-2xl font-black">
-                MAPENDO<span className="text-red-500">+</span>
-              </h2>
-
-              <p className="text-xs tracking-[3px] text-gray-500">
-                TELEVISION
-              </p>
-            </div>
-
+          {/* IDENTITÉ DE LA CHAÎNE */}
+          <div>
+            <a href="#accueil" className="inline-flex items-center gap-3">
+              <img
+                src={logo}
+                alt="MAPENDO+ TV"
+                className="h-16 w-16 rounded-lg bg-black object-contain"
+              />
+              <div>
+                <h2 className="text-2xl font-black">
+                  MAPENDO<span className="text-red-500">+</span>
+                </h2>
+                <p className="text-[10px] font-bold tracking-[3px] text-gray-500">
+                  TELEVISION
+                </p>
+              </div>
+            </a>
+            <p className="mt-5 max-w-xs text-sm leading-7 text-gray-400">
+              Votre fenêtre sur l'actualité, la culture et les événements d'ici et d'ailleurs.
+            </p>
+            <p className="mt-3 text-sm font-semibold text-white">
+              Informer, réfléchir et agir pour demain.
+            </p>
           </div>
 
-          <p className="text-xs text-gray-500">
-            © 2026 MAPENDO+ TV — Tous droits réservés.
-          </p>
+          {/* NAVIGATION PRINCIPALE */}
+          <div>
+            <h3 className="mb-5 text-sm font-black uppercase tracking-wider text-white">
+              Navigation
+            </h3>
+            <nav aria-label="Navigation du pied de page" className="flex flex-col items-start gap-3 text-sm text-gray-400">
+              <a href="#accueil" className="transition hover:translate-x-1 hover:text-red-500">Accueil</a>
+              <a href="#actualites" className="transition hover:translate-x-1 hover:text-red-500">L'actualité à la une</a>
+              <a href="#emissions" className="transition hover:translate-x-1 hover:text-red-500">Émissions</a>
+              <a href="#podcasts" className="transition hover:translate-x-1 hover:text-red-500">Podcasts</a>
+              <a href="#evenements" className="transition hover:translate-x-1 hover:text-red-500">Événements</a>
+            </nav>
+          </div>
+
+          {/* DÉCOUVRIR */}
+          <div>
+            <h3 className="mb-5 text-sm font-black uppercase tracking-wider text-white">
+              Découvrir
+            </h3>
+            <nav aria-label="Autres rubriques" className="flex flex-col items-start gap-3 text-sm text-gray-400">
+              <a href="#direct" className="transition hover:translate-x-1 hover:text-red-500">TV en direct</a>
+              <a href="#radio" className="transition hover:translate-x-1 hover:text-red-500">Radio en direct</a>
+              <a href="#apropos" className="transition hover:translate-x-1 hover:text-red-500">À propos</a>
+              <a href="#contact" className="transition hover:translate-x-1 hover:text-red-500">Nous contacter</a>
+            </nav>
+          </div>
+
+          {/* RAPPEL DIRECT */}
+          <div>
+            <h3 className="mb-5 text-sm font-black uppercase tracking-wider text-white">
+              Restez connectés
+            </h3>
+            <p className="text-sm leading-7 text-gray-400">
+              Suivez MAPENDO+ TV et retrouvez nos contenus et programmes en continu.
+            </p>
+            <a href="#direct" className="mt-5 inline-flex items-center gap-2 bg-red-700 px-5 py-3 text-xs font-black tracking-wide text-white transition hover:bg-red-800">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
+              REGARDER EN DIRECT
+            </a>
+          </div>
 
         </div>
 
+        <div className="mx-auto flex max-w-[1500px] flex-col items-center justify-between gap-4 pt-6 text-center sm:flex-row sm:text-left">
+          <p className="text-xs text-gray-500">
+            © {new Date().getFullYear()} MAPENDO+ TV — Tous droits réservés.
+          </p>
+          <a href="#accueil" className="text-xs font-bold text-gray-400 transition hover:text-red-500">
+            RETOUR EN HAUT ↑
+          </a>
+        </div>
       </footer>
 
     </div>

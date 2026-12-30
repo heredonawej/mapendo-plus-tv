@@ -9,6 +9,8 @@ import podcastsRouter from './podcasts.js'
 import podcastsAdminRouter from './routes/podcasts-admin.js'
 import emissionsRouter from './emissions.js'
 import emissionsAdminRouter from './emissions-admin.js'
+import evenementsAdminRouter from './routes/evenements-admin.js'
+import evenementsRouter from './routes/evenements.js'
 
 const app = express()
 const PORT = process.env.PORT || 5002
@@ -29,6 +31,8 @@ app.use('/api/podcasts', podcastsRouter)
 app.use('/api/admin/podcasts', podcastsAdminRouter)
 app.use('/api/emissions', emissionsRouter)
 app.use('/api/admin/emissions', emissionsAdminRouter)
+app.use('/api/admin/evenements', evenementsAdminRouter)
+app.use('/api/evenements', evenementsRouter)
 
 // Route principale
 app.get('/', (_req, res) => {
@@ -64,9 +68,6 @@ app.get('/api/health/database', async (_req, res) => {
     })
   }
 })
-
-// Routes des actualités
-app.use('/api/actualites', actualitesRouter)
 
 // Démarrage du serveur
 app.listen(PORT, () => {

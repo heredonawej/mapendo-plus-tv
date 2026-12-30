@@ -9,6 +9,7 @@ export interface Actualite {
   resume: string
   contenu: string
   image_url: string | null
+  video_url: string | null
   categorie: string
   a_la_une: boolean
   date_publication: string | null

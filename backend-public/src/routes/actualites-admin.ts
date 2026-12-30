@@ -73,6 +73,7 @@ router.post(
         categorie,
         statut,
         a_la_une,
+        video_url,
       } = req.body
 
       if (!titre || !slug || !contenu || !categorie) {
@@ -93,8 +94,8 @@ router.post(
       const resultat = await pool.query(
         `INSERT INTO actualites
         (titre, slug, resume, contenu, image_url,
-         categorie, statut, a_la_une, date_publication)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         categorie, statut, a_la_une, date_publication, video_url)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
         RETURNING *`,
         [
           titre,
@@ -106,6 +107,7 @@ router.post(
           statut === 'PUBLIE' ? 'PUBLIE' : 'BROUILLON',
           a_la_une === 'true',
           publication,
+          video_url || null,
         ]
       )
 
@@ -141,6 +143,7 @@ router.put(
         contenu,
         categorie,
         a_la_une,
+        video_url,
       } = req.body
 
       if (!Number.isInteger(id) || id <= 0) {
@@ -182,8 +185,9 @@ router.put(
              categorie = $5,
              image_url = $6,
              a_la_une = $7,
+             video_url = $8,
              updated_at = CURRENT_TIMESTAMP
-         WHERE id = $8
+         WHERE id = $9
          RETURNING *`,
         [
           titre,
@@ -193,6 +197,7 @@ router.put(
           categorie,
           imageUrl,
           a_la_une === 'true',
+          video_url || null,
           id,
         ]
       )

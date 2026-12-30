@@ -9,6 +9,7 @@ import ActualitesAdmin from './pages/ActualitesAdmin'
 import ActualiteDetail from './pages/ActualiteDetail'
 import PodcastsAdmin from './pages/PodcastsAdmin'
 import EmissionsAdmin from './pages/EmissionsAdmin'
+import EvenementsAdmin from './pages/EvenementsAdmin'
 
 import './index.css'
 
@@ -46,6 +47,10 @@ createRoot(document.getElementById('root')!).render(
   element={token ? <PodcastsAdmin /> : <AdminLogin />}
 />
 <Route path="/admin/emissions" element={token ? <EmissionsAdmin /> : <AdminLogin />} />
+<Route
+  path="/admin/evenements"
+  element={token ? <EvenementsAdmin /> : <AdminLogin />}
+/>
       </Routes>
     </BrowserRouter>
   </StrictMode>,
