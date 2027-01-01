@@ -29,10 +29,16 @@ function EvenementsAdmin() {
   const [titre, setTitre] = useState('')
   const [description, setDescription] = useState('')
   const [lieu, setLieu] = useState('')
+  const [categorie, setCategorie] = useState('Autres')
   const [dateEvenement, setDateEvenement] = useState('')
   const [statut, setStatut] = useState<'PUBLIE' | 'BROUILLON'>('BROUILLON')
   const [image, setImage] = useState<File | null>(null)
   const [imageActuelle, setImageActuelle] = useState('')
+
+  const categoriesEvenements = [
+    'Conférences', 'Cérémonies', 'Reportages',
+    'Activités culturelles', 'Activités sportives', 'Débats', 'Autres',
+  ]
 
   const chargerEvenements = async () => {
     try {
@@ -66,6 +72,7 @@ function EvenementsAdmin() {
     setTitre('')
     setDescription('')
     setLieu('')
+    setCategorie('Autres')
     setDateEvenement('')
     setStatut('BROUILLON')
     setImage(null)
@@ -84,6 +91,7 @@ function EvenementsAdmin() {
     setTitre(evenement.titre)
     setDescription(evenement.description)
     setLieu(evenement.lieu || '')
+    setCategorie(evenement.categorie || 'Autres')
     setDateEvenement(
       new Date(evenement.date_evenement).toISOString().slice(0, 16)
     )
@@ -113,6 +121,7 @@ function EvenementsAdmin() {
       donnees.append('slug', genererSlug(titre))
       donnees.append('description', description.trim())
       donnees.append('lieu', lieu.trim())
+      donnees.append('categorie', categorie)
       donnees.append('date_evenement', dateEvenement)
       donnees.append('statut', statut)
 
@@ -299,6 +308,9 @@ function EvenementsAdmin() {
                       </span>
                     </div>
 
+                    <span className="mb-2 inline-flex rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
+                      {evenement.categorie || 'Autres'}
+                    </span>
                     <h3 className="text-lg font-black">
                       {evenement.titre}
                     </h3>
@@ -393,6 +405,22 @@ function EvenementsAdmin() {
                   placeholder="Ex : Conférence de presse MAPENDO+ TV"
                   className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-red-500"
                 />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-bold">
+                  Catégorie de l'événement *
+                </label>
+                <select
+                  value={categorie}
+                  onChange={e => setCategorie(e.target.value)}
+                  required
+                  className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-red-500"
+                >
+                  {categoriesEvenements.map(option => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
               </div>
 
               <div>

@@ -72,6 +72,7 @@ router.post(
         lieu,
         date_evenement,
         statut,
+        categorie,
       } = req.body
 
       if (!titre || !slug || !description || !date_evenement) {
@@ -97,8 +98,8 @@ router.post(
       const resultat = await pool.query(
         `INSERT INTO evenements
         (titre, slug, description, image_url, lieu,
-         date_evenement, statut)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)
+         date_evenement, statut, categorie)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
         RETURNING *`,
         [
           titre,
@@ -108,6 +109,7 @@ router.post(
           lieu || null,
           date,
           statut === 'PUBLIE' ? 'PUBLIE' : 'BROUILLON',
+          categorie || 'Autres',
         ]
       )
 
@@ -150,6 +152,7 @@ router.put(
         lieu,
         date_evenement,
         statut,
+        categorie,
       } = req.body
 
       if (!Number.isInteger(id) || id <= 0) {
@@ -200,8 +203,9 @@ router.put(
              lieu = $5,
              date_evenement = $6,
              statut = $7,
+             categorie = $8,
              date_modification = CURRENT_TIMESTAMP
-         WHERE id = $8
+         WHERE id = $9
          RETURNING *`,
         [
           titre,
@@ -211,6 +215,7 @@ router.put(
           lieu || null,
           date,
           statut === 'PUBLIE' ? 'PUBLIE' : 'BROUILLON',
+          categorie || 'Autres',
           id,
         ]
       )

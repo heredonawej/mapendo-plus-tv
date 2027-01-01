@@ -7,6 +7,7 @@ export interface Evenement {
   description: string
   image_url: string | null
   lieu: string | null
+  categorie: string
   date_evenement: string
   statut: 'PUBLIE' | 'BROUILLON'
   date_creation?: string
@@ -48,14 +49,11 @@ async function requeteAPI(
 // Récupérer tous les événements pour l'administration
 export async function obtenirTousLesEvenements(): Promise<Evenement[]> {
   const donnees = await requeteAPI('/admin/evenements')
-
   return donnees.evenements
 }
 
 // Créer un événement
-export async function creerEvenement(
-  formulaire: FormData
-) {
+export async function creerEvenement(formulaire: FormData) {
   return requeteAPI('/admin/evenements', {
     method: 'POST',
     body: formulaire,
@@ -92,4 +90,23 @@ export async function obtenirEvenements(): Promise<Evenement[]> {
   }
 
   return donnees.evenements
+}
+
+// Récupérer un événement publié par son slug
+export async function obtenirEvenementParSlug(
+  slug: string
+): Promise<Evenement> {
+  const response = await fetch(
+    `${API_URL}/evenements/${encodeURIComponent(slug)}`
+  )
+
+  const donnees = await response.json()
+
+  if (!response.ok) {
+    throw new Error(
+      donnees.message || 'Impossible de récupérer cet événement.'
+    )
+  }
+
+  return donnees.evenement
 }

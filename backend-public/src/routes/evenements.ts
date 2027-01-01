@@ -15,7 +15,8 @@ router.get('/', async (_req, res) => {
         image_url,
         lieu,
         date_evenement,
-        statut
+        statut,
+        categorie
       FROM evenements
       WHERE statut = 'PUBLIE'
       ORDER BY date_evenement ASC

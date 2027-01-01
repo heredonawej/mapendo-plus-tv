@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import logo from './assets/mapendo-logo.png'
 import {
   obtenirActualites,
@@ -17,6 +17,8 @@ import {
   type Evenement,
 } from './services/evenementsService'
 
+type LecteurYoutube = { pauseVideo: () => void }
+
 const CATEGORIES_PODCASTS = [
   'Journaux',
   'Interviews',
@@ -27,10 +29,89 @@ const CATEGORIES_PODCASTS = [
   'Éducation',
   'Magazines',
 ]
+function LecteurPodcast({ src, titre }: { src: string; titre: string }) {
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const [lecture, setLecture] = useState(false)
+  const [temps, setTemps] = useState(0)
+  const [duree, setDuree] = useState(0)
+
+  const formaterTemps = (secondes: number) => {
+    if (!Number.isFinite(secondes)) return '0:00'
+
+    const minutes = Math.floor(secondes / 60)
+    const reste = Math.floor(secondes % 60)
+
+    return `${minutes}:${String(reste).padStart(2, '0')}`
+  }
+
+  const basculerLecture = async () => {
+    const audio = audioRef.current
+    if (!audio) return
+
+    if (audio.paused) {
+      try {
+        await audio.play()
+      } catch (error) {
+        console.error('Impossible de lire ce podcast :', error)
+      }
+    } else {
+      audio.pause()
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-lg border border-white/10 bg-[#1b1b1b] p-4">
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onPlay={() => setLecture(true)}
+        onPause={() => setLecture(false)}
+        onTimeUpdate={(e) => setTemps(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuree(e.currentTarget.duration)}
+        onEnded={() => setLecture(false)}
+      />
+
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={basculerLecture}
+          aria-label={lecture ? 'Mettre en pause' : `Lire ${titre}`}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-700 text-xl text-white hover:bg-red-600"
+        >
+          {lecture ? 'Ⅱ' : '▶'}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <input
+            type="range"
+            min="0"
+            max={duree || 0}
+            value={Math.min(temps, duree || 0)}
+            onChange={(e) => {
+              const audio = audioRef.current
+              if (audio) {
+                audio.currentTime = Number(e.target.value)
+              }
+            }}
+            className="w-full cursor-pointer accent-red-600"
+            aria-label="Progression du podcast"
+          />
+
+          <div className="flex justify-between text-xs text-gray-400">
+            <span>{formaterTemps(temps)}</span>
+            <span>{formaterTemps(duree)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function App() {
   const [actualites, setActualites] = useState<Actualite[]>([])
 const [chargement, setChargement] = useState(true)
+const [indexActualite, setIndexActualite] = useState(0)
 
 const [podcasts, setPodcasts] = useState<Podcast[]>([])
 const [recherchePodcast, setRecherchePodcast] = useState('')
@@ -42,11 +123,23 @@ const [emissions, setEmissions] = useState<Emission[]>([])
 const [chargementEmissions, setChargementEmissions] = useState(true)
 const [evenements, setEvenements] = useState<Evenement[]>([])
 const [chargementEvenements, setChargementEvenements] = useState(true)
+const [categorieEvenement, setCategorieEvenement] = useState('Toutes')
+const [periodeEvenement, setPeriodeEvenement] = useState('Tous')
 const [recherche, setRecherche] = useState('')
 const [menuMobileOuvert, setMenuMobileOuvert] = useState(false)
 const [categorieEmission, setCategorieEmission] = useState('Toutes')
 const [afficherToutesEmissions, setAfficherToutesEmissions] = useState(false)
 const [radioOuverte, setRadioOuverte] = useState(false)
+
+// Références et états du lecteur TV flottant et des lecteurs YouTube.
+const lecteursYoutubeRef = useRef<Record<string, LecteurYoutube>>({})
+const ancreTVRef = useRef<HTMLDivElement | null>(null)
+const lecteurTVRef = useRef<HTMLDivElement | null>(null)
+const decalageTV = useRef({ x: 0, y: 0 })
+const [tvFlottante, setTvFlottante] = useState(false)
+const [tvReduite, setTvReduite] = useState(false)
+const [positionTV, setPositionTV] = useState({ x: 0, y: 0 })
+const [deplacementTV, setDeplacementTV] = useState(false)
 
 const resultatsRecherche = recherche.trim()
   ? actualites.filter((article) =>
@@ -105,6 +198,106 @@ const resultatsRecherche = recherche.trim()
   chargerEvenements()
 }, [])
 
+  // Un seul média HTML peut être lu à la fois : audio, radio ou vidéo.
+  useEffect(() => {
+    const gererLecture = (event: Event) => {
+      const actif = event.target
+      if (!(actif instanceof HTMLMediaElement)) return
+      document.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => {
+        if (media !== actif && !media.paused) media.pause()
+      })
+      Object.values(lecteursYoutubeRef.current).forEach((lecteur) => {
+        try { lecteur.pauseVideo() } catch { /* lecteur pas encore prêt */ }
+      })
+    }
+    document.addEventListener('play', gererLecture, true)
+    return () => document.removeEventListener('play', gererLecture, true)
+  }, [])
+
+  // L'API YouTube permet de détecter le vrai démarrage d'une vidéo intégrée.
+  useEffect(() => {
+    const initialiserLecteurs = () => {
+      const win = window as any
+      if (!win.YT?.Player) return
+      document.querySelectorAll<HTMLIFrameElement>('iframe[data-mapendo-youtube]').forEach((iframe) => {
+        const id = iframe.id
+        if (!id || lecteursYoutubeRef.current[id]) return
+        lecteursYoutubeRef.current[id] = new win.YT.Player(id, {
+          events: {
+            onStateChange: (event: any) => {
+              if (event.data !== win.YT.PlayerState.PLAYING) return
+              document.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => media.pause())
+              Object.entries(lecteursYoutubeRef.current).forEach(([autreId, lecteur]) => {
+                if (autreId !== id) {
+                  try { lecteur.pauseVideo() } catch { /* lecteur pas encore prêt */ }
+                }
+              })
+            },
+          },
+        })
+      })
+    }
+    const win = window as any
+    if (win.YT?.Player) {
+      initialiserLecteurs()
+      return
+    }
+    const existant = document.querySelector<HTMLScriptElement>('script[data-mapendo-youtube-api]')
+    if (!existant) {
+      const script = document.createElement('script')
+      script.src = 'https://www.youtube.com/iframe_api'
+      script.async = true
+      script.dataset.mapendoYoutubeApi = 'true'
+      document.body.appendChild(script)
+    }
+    const ancienCallback = win.onYouTubeIframeAPIReady
+    win.onYouTubeIframeAPIReady = () => {
+      if (typeof ancienCallback === 'function') ancienCallback()
+      initialiserLecteurs()
+    }
+    const observer = new MutationObserver(initialiserLecteurs)
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [emissions])
+
+  // Le lecteur TV devient flottant uniquement lorsque son emplacement initial sort de l'écran.
+  useEffect(() => {
+    const verifierDefilement = () => {
+      const element = ancreTVRef.current
+      if (!element) return
+      const rect = element.getBoundingClientRect()
+      setTvFlottante(rect.bottom < 0)
+      if (rect.bottom >= 0) {
+        setTvReduite(false)
+        setPositionTV({ x: 0, y: 0 })
+      }
+    }
+    window.addEventListener('scroll', verifierDefilement, { passive: true })
+    window.addEventListener('resize', verifierDefilement)
+    verifierDefilement()
+    return () => {
+      window.removeEventListener('scroll', verifierDefilement)
+      window.removeEventListener('resize', verifierDefilement)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!deplacementTV) return
+    const deplacer = (event: PointerEvent) => {
+      setPositionTV({
+        x: Math.max(-window.innerWidth + 280, Math.min(window.innerWidth - 280, event.clientX - decalageTV.current.x)),
+        y: Math.max(-window.innerHeight + 100, Math.min(window.innerHeight - 100, event.clientY - decalageTV.current.y)),
+      })
+    }
+    const terminer = () => setDeplacementTV(false)
+    window.addEventListener('pointermove', deplacer)
+    window.addEventListener('pointerup', terminer)
+    return () => {
+      window.removeEventListener('pointermove', deplacer)
+      window.removeEventListener('pointerup', terminer)
+    }
+  }, [deplacementTV])
+
   const podcastsFiltres = useMemo(() => {
   return podcasts.filter((podcast) => {
     const correspondRecherche = podcast.titre
@@ -115,7 +308,7 @@ const resultatsRecherche = recherche.trim()
       categoriePodcast === 'Toutes' ||
       podcast.categorie === categoriePodcast
 
-    return podcast.type === 'AUDIO' && correspondRecherche && correspondCategorie
+    return String(podcast.type || '').trim().toUpperCase() === 'AUDIO' && Boolean(podcast.media_url?.trim()) && correspondRecherche && correspondCategorie
   })
 }, [podcasts, recherchePodcast, categoriePodcast])
 
@@ -125,8 +318,62 @@ const resultatsRecherche = recherche.trim()
   const emissionsFiltrees = useMemo(() => emissions.filter((emission) => categorieEmission === 'Toutes' || emission.categorie === categorieEmission), [emissions, categorieEmission])
   const emissionsVisibles = afficherToutesEmissions || categorieEmission !== 'Toutes' ? emissionsFiltrees : emissionsFiltrees.slice(0, 6)
 
-  const actualitePrincipale =
-    actualites.find((article) => article.a_la_une) || actualites[0]
+  const categoriesEvenements = useMemo(
+  () =>
+    Array.from(
+      new Set(
+        evenements
+          .map((evenement) => evenement.categorie?.trim())
+          .filter((categorie): categorie is string => Boolean(categorie))
+      )
+    ),
+  [evenements]
+)
+
+const evenementsFiltres = useMemo(() => {
+  const aujourdHui = new Date()
+  aujourdHui.setHours(0, 0, 0, 0)
+
+  return evenements.filter((evenement) => {
+    const dateEvenement = new Date(evenement.date_evenement)
+    dateEvenement.setHours(0, 0, 0, 0)
+
+    const correspondCategorie =
+      categorieEvenement === 'Toutes' ||
+      evenement.categorie === categorieEvenement
+
+    const correspondPeriode =
+      periodeEvenement === 'Tous' ||
+      (periodeEvenement === 'Avenir' && dateEvenement >= aujourdHui) ||
+      (periodeEvenement === 'Passes' && dateEvenement < aujourdHui)
+
+    return correspondCategorie && correspondPeriode
+  })
+}, [evenements, categorieEvenement, periodeEvenement])
+
+  // Le carrousel place d'abord l'actualité marquée « À la une ».
+  const actualitesSlides = useMemo(() => {
+    const principales = actualites.filter((article) => article.a_la_une)
+    const autres = actualites.filter((article) => !article.a_la_une)
+    return [...principales, ...autres]
+  }, [actualites])
+
+  useEffect(() => {
+    if (actualitesSlides.length <= 1) {
+      setIndexActualite(0)
+      return
+    }
+    const minuterie = window.setInterval(() => {
+      setIndexActualite((index) => (index + 1) % actualitesSlides.length)
+    }, 6000)
+    return () => window.clearInterval(minuterie)
+  }, [actualitesSlides.length])
+
+  useEffect(() => {
+    if (indexActualite >= actualitesSlides.length) setIndexActualite(0)
+  }, [indexActualite, actualitesSlides.length])
+
+  const actualitePrincipale = actualitesSlides[indexActualite]
 
   const imageParDefaut =
     'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?w=1200'
@@ -237,26 +484,46 @@ const resultatsRecherche = recherche.trim()
 
         {/* LECTEURS EN DIRECT : TV ET RADIO */}
         <section className="mb-10 grid gap-6 border-b border-white/10 pb-10 md:grid-cols-2">
-          <div id="direct" className="min-w-0">
+          <div id="direct" ref={ancreTVRef} className="min-w-0">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-bold">MAPENDO+ TV EN DIRECT</h3>
               <span className="bg-red-700 px-2 py-1 text-[10px] font-black">LIVE</span>
             </div>
-            <div className="overflow-hidden border border-white/10 bg-black">
-              <div className="aspect-video w-full">
-                <iframe
-                  className="h-full w-full"
-                  src="https://www.youtube.com/embed/live_stream?channel=UCCCPCZNChQdGa9EkATeye4g"
-                  title="MAPENDO+ TV en direct"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                />
+            <div
+              ref={lecteurTVRef}
+              className={`overflow-hidden border border-white/10 bg-black ${tvFlottante ? 'fixed bottom-5 right-5 z-[100] shadow-2xl' : ''}`}
+              style={tvFlottante ? { width: tvReduite ? '230px' : 'min(420px, calc(100vw - 2rem))', transform: `translate(${positionTV.x}px, ${positionTV.y}px)` } : undefined}
+            >
+              {tvFlottante && (
+                <div
+                  className="flex cursor-move items-center justify-between bg-[#292929] px-3 py-2 text-xs font-bold"
+                  onPointerDown={(event) => {
+                    decalageTV.current = { x: event.clientX - positionTV.x, y: event.clientY - positionTV.y }
+                    setDeplacementTV(true)
+                  }}
+                >
+                  <span>MAPENDO+ TV — EN DIRECT</span>
+                  <button type="button" className="ml-3 rounded bg-red-700 px-2 py-1 text-white" onPointerDown={(event) => event.stopPropagation()} onClick={() => setTvReduite((valeur) => !valeur)} aria-label={tvReduite ? 'Agrandir le lecteur' : 'Réduire le lecteur'}>{tvReduite ? '+' : '−'}</button>
+                </div>
+              )}
+              <div className={tvReduite ? 'hidden' : 'aspect-video w-full'}>
+                  <iframe
+                    id="mapendo-tv-live"
+                    data-mapendo-youtube
+                    className="h-full w-full"
+                    src="https://www.youtube.com/embed/live_stream?channel=UCCCPCZNChQdGa9EkATeye4g&enablejsapi=1"
+                    title="MAPENDO+ TV en direct"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                  />
               </div>
-              <div className="p-3">
-                <h3 className="font-bold">Regardez MAPENDO+ TV</h3>
-                <p className="mt-2 text-xs text-gray-400">Suivez nos programmes directement sur notre site.</p>
-              </div>
+              {!tvFlottante && (
+                <div className="p-3">
+                  <h3 className="font-bold">Regardez MAPENDO+ TV</h3>
+                  <p className="mt-2 text-xs text-gray-400">Suivez nos programmes directement sur notre site.</p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -316,18 +583,30 @@ const resultatsRecherche = recherche.trim()
             ) : actualitePrincipale ? (
               <article className="overflow-hidden">
                 <div className="relative">
-                  <img
-                    src={actualitePrincipale.image_url || imageParDefaut}
-                    alt={actualitePrincipale.titre}
-                    className="aspect-[4/3] w-full object-cover object-center sm:aspect-[16/9]"
-                    loading="eager"
-                    fetchPriority="high"
-                    onError={(event) => { event.currentTarget.src = imageParDefaut }}
-                  />
-
-                  <span className="absolute bottom-4 left-4 bg-red-700 px-4 py-2 text-xs font-black">
-                    À LA UNE
+                  <a href={`/actualites/${actualitePrincipale.slug}`} aria-label={`Lire ${actualitePrincipale.titre}`}>
+                    <img
+                      src={actualitePrincipale.image_url || imageParDefaut}
+                      alt={actualitePrincipale.titre}
+                      className="aspect-[4/3] w-full cursor-pointer object-cover object-center transition hover:opacity-90 sm:aspect-[16/9]"
+                      loading="eager"
+                      fetchPriority="high"
+                      onError={(event) => { event.currentTarget.src = imageParDefaut }}
+                    />
+                  </a>
+                  <span className="pointer-events-none absolute bottom-4 left-4 bg-red-700 px-4 py-2 text-xs font-black">
+                    {actualitePrincipale.a_la_une ? 'À LA UNE' : 'ACTUALITÉ'}
                   </span>
+                  {actualitesSlides.length > 1 && (
+                    <>
+                      <button type="button" aria-label="Actualité précédente" onClick={() => setIndexActualite((index) => (index - 1 + actualitesSlides.length) % actualitesSlides.length)} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/70 px-4 py-2 text-2xl hover:bg-red-700">‹</button>
+                      <button type="button" aria-label="Actualité suivante" onClick={() => setIndexActualite((index) => (index + 1) % actualitesSlides.length)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/70 px-4 py-2 text-2xl hover:bg-red-700">›</button>
+                      <div className="absolute bottom-4 right-4 flex gap-2" aria-label="Choisir une actualité">
+                        {actualitesSlides.map((slide, index) => (
+                          <button key={slide.id} type="button" aria-label={`Afficher l’actualité ${index + 1}`} aria-current={index === indexActualite ? 'true' : undefined} onClick={() => setIndexActualite(index)} className={`h-2.5 w-2.5 rounded-full border border-white ${index === indexActualite ? 'bg-red-600' : 'bg-white/50'}`} />
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="py-5">
@@ -432,7 +711,7 @@ const resultatsRecherche = recherche.trim()
             {actualites.slice(0, 4).map((article) => (
               <article key={article.id} className="group">
 
-                <div className="overflow-hidden">
+                <a href={`/actualites/${article.slug}`} className="block overflow-hidden" aria-label={`Lire ${article.titre}`}>
                   <img
                     src={article.image_url || imageParDefaut}
                     alt={article.titre}
@@ -440,7 +719,7 @@ const resultatsRecherche = recherche.trim()
                     loading="lazy"
                     onError={(event) => { event.currentTarget.src = imageParDefaut }}
                   />
-                </div>
+                </a>
 
                 <span className="mt-4 block text-[10px] font-black tracking-widest text-red-500">
                   {article.categorie}
@@ -557,14 +836,10 @@ const resultatsRecherche = recherche.trim()
               </p>
             )}
 
-            <audio
-              controls
-              preload="none"
-              className="mt-3 h-9 w-full max-w-full sm:mt-5 sm:h-auto"
-              src={podcast.media_url}
-            >
-              Votre navigateur ne prend pas en charge l'audio.
-            </audio>
+            <LecteurPodcast
+  src={podcast.media_url}
+  titre={podcast.titre}
+/>
           </div>
         </article>
       ))}
@@ -640,7 +915,9 @@ const resultatsRecherche = recherche.trim()
                     {estYoutube && videoId ? (
                       <div className="aspect-video">
                         <iframe
-                          src={`https://www.youtube.com/embed/${videoId}`}
+                          id={`mapendo-emission-${emission.id}`}
+                          data-mapendo-youtube
+                          src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1`}
                           title={emission.titre}
                           className="h-full w-full"
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -688,53 +965,92 @@ const resultatsRecherche = recherche.trim()
   id="evenements"
   className="mt-16 border-t border-white/10 pt-10"
 >
-  <div className="flex items-center justify-between">
-    <h2 className="text-2xl font-black">
-      <span className="text-red-500">ÉVÉNEMENTS</span>
-    </h2>
+  <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h2 className="text-2xl font-black">
+        <span className="text-red-500">ÉVÉNEMENTS</span>
+      </h2>
+
+      <p className="mt-2 text-sm text-gray-400">
+        Retrouvez les événements et les rendez-vous organisés ou couverts par MAPENDO+ TV.
+      </p>
+    </div>
+
     <span className="text-xs text-gray-400">
       ACTUALITÉS ET RENDEZ-VOUS
     </span>
   </div>
 
-  <p className="mt-3 text-sm text-gray-400">
-    Retrouvez les événements et les rendez-vous organisés ou couverts par MAPENDO+ TV.
-  </p>
+  {/* FILTRES */}
+  <div className="mt-6 flex flex-col gap-4 sm:flex-row">
+    <select
+      value={categorieEvenement}
+      onChange={(e) => setCategorieEvenement(e.target.value)}
+      className="rounded-lg border border-white/10 bg-[#252525] px-4 py-3 text-white"
+    >
+      <option value="Toutes">Toutes les catégories</option>
+      {categoriesEvenements.map((categorie) => (
+        <option key={categorie} value={categorie}>
+          {categorie}
+        </option>
+      ))}
+    </select>
+
+    <select
+      value={periodeEvenement}
+      onChange={(e) => setPeriodeEvenement(e.target.value)}
+      className="rounded-lg border border-white/10 bg-[#252525] px-4 py-3 text-white"
+    >
+      <option value="Tous">Toutes les périodes</option>
+      <option value="Avenir">Événements à venir</option>
+      <option value="Passes">Événements passés</option>
+    </select>
+  </div>
 
   {chargementEvenements ? (
     <p className="mt-7 text-sm text-gray-400">
       Chargement des événements...
     </p>
-  ) : evenements.length === 0 ? (
+  ) : evenementsFiltres.length === 0 ? (
     <div className="mt-7 bg-[#252525] p-8 text-center">
       <h3 className="font-bold">
-        Aucun événement disponible
+        Aucun événement trouvé
       </h3>
       <p className="mt-2 text-sm text-gray-400">
-        Nos prochains événements seront bientôt disponibles.
+        Aucun événement ne correspond aux filtres sélectionnés.
       </p>
     </div>
   ) : (
     <div className="mt-7 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
-      {evenements.map((evenement) => (
+      {evenementsFiltres.map((evenement) => (
         <article
           key={evenement.id}
           className="overflow-hidden bg-[#252525]"
         >
-          {evenement.image_url ? (
-            <img
-              src={evenement.image_url}
-              alt={evenement.titre}
-              className="h-48 w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-48 items-center justify-center bg-[#303030]">
-              <span className="text-5xl text-red-500">📅</span>
-            </div>
-          )}
+          <a
+            href={`/evenements/${evenement.slug}`}
+            className="block transition hover:opacity-90"
+            aria-label={`Voir l'événement ${evenement.titre}`}
+          >
+            {evenement.image_url ? (
+              <img
+                src={evenement.image_url}
+                alt={evenement.titre}
+                className="h-48 w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-48 items-center justify-center bg-[#303030]">
+                <span className="text-5xl text-red-500">📅</span>
+              </div>
+            )}
+          </a>
 
           <div className="p-5">
-            <h3 className="text-lg font-bold">
+            <span className="text-xs font-bold uppercase text-red-500">
+              {evenement.categorie || 'Autres'}
+            </span>
+
+            <h3 className="mt-3 text-lg font-bold">
               {evenement.titre}
             </h3>
 
@@ -755,6 +1071,13 @@ const resultatsRecherche = recherche.trim()
                 year: 'numeric',
               })}
             </p>
+
+            <a
+              href={`/evenements/${evenement.slug}`}
+              className="mt-5 inline-block text-sm font-bold text-red-500 hover:text-red-400"
+            >
+              Voir les détails →
+            </a>
           </div>
         </article>
       ))}

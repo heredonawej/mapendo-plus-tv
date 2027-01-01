@@ -10,6 +10,7 @@ import ActualiteDetail from './pages/ActualiteDetail'
 import PodcastsAdmin from './pages/PodcastsAdmin'
 import EmissionsAdmin from './pages/EmissionsAdmin'
 import EvenementsAdmin from './pages/EvenementsAdmin'
+import EvenementDetail from './pages/EvenementDetail'
 
 import './index.css'
 
@@ -20,37 +21,16 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<App />} />
+        <Route path="/actualites/:slug" element={<ActualiteDetail />} />
+        <Route path="/evenements/:slug" element={<EvenementDetail />} />
 
-        <Route
-          path="/actualites/:slug"
-          element={<ActualiteDetail />}
-        />
-
-        <Route
-          path="/admin"
-          element={<AdminLogin />}
-        />
-
-        <Route
-          path="/admin/dashboard"
-          element={token ? <AdminDashboard /> : <AdminLogin />}
-        />
-
-        <Route
-          path="/admin/actualites"
-          element={token ? <ActualitesAdmin /> : <AdminLogin />}
-        />
-
+        <Route path="/admin" element={<AdminLogin />} />
+        <Route path="/admin/dashboard" element={token ? <AdminDashboard /> : <AdminLogin />} />
+        <Route path="/admin/actualites" element={token ? <ActualitesAdmin /> : <AdminLogin />} />
+        <Route path="/admin/podcasts" element={token ? <PodcastsAdmin /> : <AdminLogin />} />
+        <Route path="/admin/emissions" element={token ? <EmissionsAdmin /> : <AdminLogin />} />
+        <Route path="/admin/evenements" element={token ? <EvenementsAdmin /> : <AdminLogin />} />
         <Route path="*" element={<App />} />
-        <Route
-  path="/admin/podcasts"
-  element={token ? <PodcastsAdmin /> : <AdminLogin />}
-/>
-<Route path="/admin/emissions" element={token ? <EmissionsAdmin /> : <AdminLogin />} />
-<Route
-  path="/admin/evenements"
-  element={token ? <EvenementsAdmin /> : <AdminLogin />}
-/>
       </Routes>
     </BrowserRouter>
   </StrictMode>,
