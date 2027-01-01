@@ -137,6 +137,7 @@ const ancreTVRef = useRef<HTMLDivElement | null>(null)
 const lecteurTVRef = useRef<HTMLDivElement | null>(null)
 const decalageTV = useRef({ x: 0, y: 0 })
 const [tvFlottante, setTvFlottante] = useState(false)
+const [tvEnLecture, setTvEnLecture] = useState(false)
 const [tvReduite, setTvReduite] = useState(false)
 const [positionTV, setPositionTV] = useState({ x: 0, y: 0 })
 const [deplacementTV, setDeplacementTV] = useState(false)
@@ -224,15 +225,31 @@ const resultatsRecherche = recherche.trim()
         if (!id || lecteursYoutubeRef.current[id]) return
         lecteursYoutubeRef.current[id] = new win.YT.Player(id, {
           events: {
-            onStateChange: (event: any) => {
-              if (event.data !== win.YT.PlayerState.PLAYING) return
-              document.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => media.pause())
-              Object.entries(lecteursYoutubeRef.current).forEach(([autreId, lecteur]) => {
-                if (autreId !== id) {
-                  try { lecteur.pauseVideo() } catch { /* lecteur pas encore prêt */ }
-                }
-              })
-            },
+           onStateChange: (event: any) => {
+  if (id === 'mapendo-tv-live') {
+    if (event.data === win.YT.PlayerState.PLAYING) {
+      setTvEnLecture(true)
+    } else {
+      setTvEnLecture(false)
+    }
+  }
+
+  if (event.data !== win.YT.PlayerState.PLAYING) return
+
+  document.querySelectorAll<HTMLMediaElement>('audio, video').forEach((media) => {
+    media.pause()
+  })
+
+  Object.entries(lecteursYoutubeRef.current).forEach(([autreId, lecteur]) => {
+    if (autreId !== id) {
+      try {
+        lecteur.pauseVideo()
+      } catch {
+        // Lecteur pas encore prêt
+      }
+    }
+  })
+},
           },
         })
       })
@@ -266,7 +283,7 @@ const resultatsRecherche = recherche.trim()
       const element = ancreTVRef.current
       if (!element) return
       const rect = element.getBoundingClientRect()
-      setTvFlottante(rect.bottom < 0)
+      setTvFlottante(tvEnLecture && rect.bottom < 0)
       if (rect.bottom >= 0) {
         setTvReduite(false)
         setPositionTV({ x: 0, y: 0 })
@@ -279,7 +296,7 @@ const resultatsRecherche = recherche.trim()
       window.removeEventListener('scroll', verifierDefilement)
       window.removeEventListener('resize', verifierDefilement)
     }
-  }, [])
+  }, [tvEnLecture])
 
   useEffect(() => {
     if (!deplacementTV) return
@@ -568,7 +585,7 @@ const evenementsFiltres = useMemo(() => {
         <section id="actualites" className="grid gap-7 lg:grid-cols-12">
 
           {/* COLONNE CENTRALE : GRANDE ACTUALITÉ */}
-          <section className="lg:col-span-9">
+          <section className="lg:col-span-12">
 
             <h2 className="mb-4 text-center text-2xl font-black leading-tight md:text-3xl">
               L'information au cœur de l'actualité
@@ -642,51 +659,6 @@ const evenementsFiltres = useMemo(() => {
             )}
 
           </section>
-
-          {/* COLONNE DROITE : DERNIÈRES NOUVELLES */}
-          <aside className="lg:col-span-3">
-
-            <h3 className="mb-5 border-b border-white/10 pb-3 font-black">
-              DERNIÈRES NOUVELLES
-            </h3>
-
-            <div className="space-y-6">
-
-              {chargement ? (
-                <p className="text-xs text-gray-400">
-                  Chargement...
-                </p>
-              ) : actualites.length === 0 ? (
-                <p className="text-xs text-gray-400">
-                  Aucune nouvelle actualité.
-                </p>
-              ) : (
-                actualites.map((article) => (
-                  <article
-                    key={article.id}
-                    className="border-b border-white/10 pb-5"
-                  >
-                    <span className="text-[10px] font-black tracking-widest text-red-500">
-                      {article.categorie}
-                    </span>
-
-                    <a
-  href={`/actualites/${article.slug}`}
-  className="mt-2 block text-sm font-bold leading-6 transition hover:text-red-400"
->
-  {article.titre}
-</a>
-
-                    <p className="mt-2 text-[11px] text-gray-500">
-                      {formaterDate(article.date_publication)}
-                    </p>
-                  </article>
-                ))
-              )}
-
-            </div>
-
-          </aside>
 
         </section>
 
