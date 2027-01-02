@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import logo from './assets/mapendo-logo.png'
 import {
   obtenirActualites,
@@ -670,12 +671,12 @@ const evenementsFiltres = useMemo(() => {
               <span className="text-red-500">ACTUALITES</span>
             </h2>
 
-            <a
-              href="#actualites"
-              className="text-xs text-gray-400 hover:text-red-500"
-            >
-              Toutes les actualités →
-            </a>
+            <Link
+  to="/actualites"
+  className="text-xs text-gray-400 hover:text-red-500"
+>
+  Toutes les actualités →
+</Link>
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
