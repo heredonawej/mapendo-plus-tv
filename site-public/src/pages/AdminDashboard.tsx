@@ -5,6 +5,7 @@ import {
   LogOut,
   Settings,
   Tv,
+  Radio,
   ArrowUpRight,
   LayoutDashboard,
 } from 'lucide-react'
@@ -53,6 +54,14 @@ function AdminDashboard() {
       couleur: 'from-pink-500 to-rose-700',
       lien: '/admin/evenements',
     },
+    {
+  titre: 'Diffusion TV en direct',
+  description: 'Configurer le lien de diffusion de la télévision.',
+  detail: 'Gestion du direct',
+  icone: Radio,
+  couleur: 'from-red-500 to-red-800',
+  lien: '/admin/diffusion',
+},
     {
       titre: 'Paramètres',
       description: 'Configurer les informations du site public.',

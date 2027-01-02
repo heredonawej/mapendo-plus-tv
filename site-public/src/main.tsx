@@ -12,6 +12,7 @@ import EmissionsAdmin from './pages/EmissionsAdmin'
 import EvenementsAdmin from './pages/EvenementsAdmin'
 import EvenementDetail from './pages/EvenementDetail'
 import Actualites from './pages/Actualites'
+import DiffusionAdmin from './pages/DiffusionAdmin'
 
 import './index.css'
 
@@ -31,6 +32,10 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/admin/podcasts" element={token ? <PodcastsAdmin /> : <AdminLogin />} />
         <Route path="/admin/emissions" element={token ? <EmissionsAdmin /> : <AdminLogin />} />
         <Route path="/admin/evenements" element={token ? <EvenementsAdmin /> : <AdminLogin />} />
+        <Route
+  path="/admin/diffusion"
+  element={token ? <DiffusionAdmin /> : <AdminLogin />}
+/>
         <Route path="*" element={<App />} />
         <Route path="/actualites" element={<Actualites />} />
       </Routes>

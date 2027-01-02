@@ -131,6 +131,9 @@ const [menuMobileOuvert, setMenuMobileOuvert] = useState(false)
 const [categorieEmission, setCategorieEmission] = useState('Toutes')
 const [afficherToutesEmissions, setAfficherToutesEmissions] = useState(false)
 const [radioOuverte, setRadioOuverte] = useState(false)
+const [lienDiffusionTV, setLienDiffusionTV] = useState('')
+const [plateformeTV, setPlateformeTV] = useState('')
+const [diffusionActive, setDiffusionActive] = useState(false)
 
 // Références et états du lecteur TV flottant et des lecteurs YouTube.
 const lecteursYoutubeRef = useRef<Record<string, LecteurYoutube>>({})
@@ -216,6 +219,33 @@ const resultatsRecherche = recherche.trim()
     return () => document.removeEventListener('play', gererLecture, true)
   }, [])
 
+  useEffect(() => {
+  const chargerDiffusionTV = async () => {
+    try {
+      const API_URL =
+        import.meta.env.VITE_API_URL || 'http://localhost:5002/api'
+
+      const reponse = await fetch(`${API_URL}/diffusion`)
+
+      if (!reponse.ok) {
+        throw new Error('Impossible de récupérer la diffusion.')
+      }
+
+      const resultat = await reponse.json()
+
+      if (resultat.diffusion) {
+        setLienDiffusionTV(resultat.diffusion.lien_diffusion)
+        setPlateformeTV(resultat.diffusion.plateforme)
+        setDiffusionActive(resultat.diffusion.actif)
+      }
+    } catch (error) {
+      console.error('Erreur diffusion TV :', error)
+    }
+  }
+
+  chargerDiffusionTV()
+}, [])
+
   // L'API YouTube permet de détecter le vrai démarrage d'une vidéo intégrée.
   useEffect(() => {
     const initialiserLecteurs = () => {
@@ -276,7 +306,7 @@ const resultatsRecherche = recherche.trim()
     const observer = new MutationObserver(initialiserLecteurs)
     observer.observe(document.body, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [emissions])
+  }, [emissions, lienDiffusionTV, diffusionActive, plateformeTV])
 
   // Le lecteur TV devient flottant uniquement lorsque son emplacement initial sort de l'écran.
   useEffect(() => {
@@ -525,26 +555,31 @@ const evenementsFiltres = useMemo(() => {
                 </div>
               )}
               <div className={tvReduite ? 'hidden' : 'aspect-video w-full'}>
-                  <iframe
-                    id="mapendo-tv-live"
-                    data-mapendo-youtube
-                    className="h-full w-full"
-                    src="https://www.youtube.com/embed/live_stream?channel=UCCCPCZNChQdGa9EkATeye4g&enablejsapi=1"
-                    title="MAPENDO+ TV en direct"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allowFullScreen
-                  />
-              </div>
-              {!tvFlottante && (
-                <div className="p-3">
-                  <h3 className="font-bold">Regardez MAPENDO+ TV</h3>
-                  <p className="mt-2 text-xs text-gray-400">Suivez nos programmes directement sur notre site.</p>
-                </div>
-              )}
-            </div>
-          </div>
-
+  {diffusionActive && lienDiffusionTV ? (
+    plateformeTV === 'YOUTUBE' ? (
+      <iframe
+        id="mapendo-tv-live"
+        data-mapendo-youtube
+        className="h-full w-full"
+        src={`${lienDiffusionTV}${lienDiffusionTV.includes('?') ? '&' : '?'}enablejsapi=1`}
+        title="MAPENDO+ TV en direct"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        referrerPolicy="strict-origin-when-cross-origin"
+        allowFullScreen
+      />
+    ) : (
+      <div className="flex h-full items-center justify-center bg-gray-950 p-6 text-center text-white">
+        La plateforme sélectionnée nécessite son lecteur adapté.
+      </div>
+    )
+  ) : (
+    <div className="flex h-full items-center justify-center bg-gray-950 text-white">
+      <p>La diffusion TV est momentanément indisponible.</p>
+    </div>
+  )}
+</div>
+</div>
+</div>
           <div id="radio" className="min-w-0 self-start">
             <button
               type="button"

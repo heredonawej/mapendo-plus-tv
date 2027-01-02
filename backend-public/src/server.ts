@@ -11,6 +11,8 @@ import emissionsRouter from './emissions.js'
 import emissionsAdminRouter from './emissions-admin.js'
 import evenementsAdminRouter from './routes/evenements-admin.js'
 import evenementsRouter from './routes/evenements.js'
+import diffusionAdminRouter from './routes/diffusion-admin.js'
+import diffusionRouter from './routes/diffusion.js'
 
 const app = express()
 const PORT = process.env.PORT || 5002
@@ -33,6 +35,8 @@ app.use('/api/emissions', emissionsRouter)
 app.use('/api/admin/emissions', emissionsAdminRouter)
 app.use('/api/admin/evenements', evenementsAdminRouter)
 app.use('/api/evenements', evenementsRouter)
+app.use('/api/admin/diffusion', diffusionAdminRouter)
+app.use('/api/diffusion', diffusionRouter)
 
 // Route principale
 app.get('/', (_req, res) => {
